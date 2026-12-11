@@ -1,0 +1,5 @@
+# Interface Pulse Music
+
+Direction actualisée le 9 novembre 2026 à la demande de l’utilisateur : référence Dribbble « AI-Powered Music Player Mobile App » d’Imran Khan. Fond bleu nuit et violet, lueurs statiques diffuses, surfaces translucides bordées et lecteur circulaire. Cette référence remplace la composition visuelle initiale ; les fonctions hors ligne et les données réelles restent la source du contenu. Aucune illustration, identité, photographie ou fausse recommandation du visuel n’est copiée.
+
+Mode Operate : bibliothèque et lecture au premier plan. Navigation Material inférieure sur téléphone, rail sur grand écran ; lecteur en deux colonnes en paysage/tablette. Albums représentés par des vinyles numériques avec leurs vraies pochettes. Un curseur circulaire ajustable indique la position sur le bord du vinyle. Le disque tourne pendant la lecture lorsque l’écran est actif et que les animations système sont activées. Commandes de 48 dp minimum, titres structurés, TalkBack, grands caractères, insets et défilement.

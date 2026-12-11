@@ -1,0 +1,131 @@
+package be.raph.pulse.data.backup
+
+import androidx.room.withTransaction
+import be.raph.pulse.core.model.Mood
+import be.raph.pulse.core.model.SearchText
+import be.raph.pulse.data.SettingsStore
+import be.raph.pulse.data.database.*
+import be.raph.pulse.data.repository.M3U_SOURCE
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.UUID
+
+/** Portable user data only. Music bytes and URI permissions are never exported. */
+class BackupManager(private val db: MusicDatabase, private val settings: SettingsStore) {
+    suspend fun export(output: OutputStream, playlistsOnly: Boolean) {
+        val root = db.withTransaction {
+            val dao = db.musicDao()
+            val entries = dao.allEntries()
+            val ids = entries.map { it.trackId }.toSet()
+            val allTracks = dao.allTracks()
+            val known = allTracks.mapTo(HashSet()) { it.trackId }
+            JSONObject().put("format", "PulseMusic").put("version", 1).put("playlistsOnly", playlistsOnly)
+                .put("tracks", JSONArray().apply { allTracks.filter { !playlistsOnly || it.trackId in ids }.forEach { track ->
+                    put(JSONObject().put("id", track.trackId).put("source", track.sourceId).put("external", track.externalId)
+                        .put("title", track.title).put("artist", track.artist).put("album", track.album).put("duration", track.durationMs).put("fingerprint", track.fingerprint)
+                        .apply { if (track.sourceId == M3U_SOURCE) put("playlistPath", track.mediaPath) })
+                } })
+                .put("playlists", JSONArray().apply { dao.allPlaylists().forEach { put(JSONObject().put("id", it.playlistId).put("name", it.name)) } })
+                .put("entries", JSONArray().apply { entries.forEach { put(JSONObject().put("playlist", it.playlistId).put("track", it.trackId).put("position", it.position)) } })
+                .put("favorites", JSONArray(if (playlistsOnly) emptyList<String>() else dao.allFavorites().map { it.trackId }))
+                .put("events", JSONArray().apply { if (!playlistsOnly) dao.allEvents().filter { it.trackId in known }.forEach { put(JSONObject().put("id", it.eventId).put("track", it.trackId).put("at", it.startedAt).put("ms", it.listenedMs).put("counted", it.counted)) } })
+                .put("moods", JSONArray().apply { if (!playlistsOnly) dao.allMoods().forEach { put(JSONObject().put("track", it.trackId).put("mood", it.mood)) } })
+        }
+        if (!playlistsOnly) root.put("restoreQueue", settings.restoreQueue.first()).put("equalizer", settings.exportEqualizer())
+        val bytes = root.toString(2).toByteArray(Charsets.UTF_8)
+        require(bytes.size <= MAX_BYTES) { "Sauvegarde trop volumineuse (limite 32 Mo)." }
+        output.write(bytes)
+        output.flush()
+    }
+
+    suspend fun restore(input: InputStream): String {
+        val buffer = java.io.ByteArrayOutputStream()
+        val block = ByteArray(8192)
+        while (true) {
+            val count = input.read(block)
+            if (count < 0) break
+            require(buffer.size() + count <= MAX_BYTES) { "Sauvegarde trop volumineuse (limite 32 Mo)." }
+            buffer.write(block, 0, count)
+        }
+        val root = JSONObject(buffer.toString("UTF-8"))
+        require(root.getString("format") == "PulseMusic" && root.getInt("version") == 1) { "Format de sauvegarde non reconnu." }
+        fun rows(name: String, maximum: Int): List<JSONObject> = root.getJSONArray(name).let { array ->
+            require(array.length() <= maximum) { "Trop de données dans la sauvegarde." }
+            (0 until array.length()).map { array.getJSONObject(it) }
+        }
+        fun JSONObject.text(key: String, max: Int = 2048): String = getString(key).also { require(it.length in 1..max) { "Champ de sauvegarde invalide : $key" } }
+        val tracks = rows("tracks", 100_000).map { row ->
+            val source = row.text("source", 160)
+            Track(
+                row.text("id", 160), source, row.text("external", 160), "",
+                row.text("title"), row.text("artist"), row.text("album"),
+                row.getLong("duration").also { require(it >= 0) }, null,
+                row.text("fingerprint", 160), available = false,
+                mediaPath = if (source == M3U_SOURCE) row.optString("playlistPath").take(4096) else "",
+            )
+        }
+        require(tracks.map { it.trackId }.distinct().size == tracks.size)
+        val trackIds = tracks.map { it.trackId }.toSet()
+        val playlists = rows("playlists", 10_000).map { Playlist(it.text("id", 160), it.text("name", 200)) }
+        require(playlists.map { it.playlistId }.distinct().size == playlists.size)
+        val playlistIds = playlists.map { it.playlistId }.toSet()
+        val entries = rows("entries", 300_000).map { PlaylistTrack(it.text("playlist", 160), it.text("track", 160), it.getInt("position")) }
+        require(entries.all { it.trackId in trackIds && it.playlistId in playlistIds && it.position >= 0 })
+        require(entries.map { it.playlistId to it.trackId }.distinct().size == entries.size)
+        val favorites = root.getJSONArray("favorites").let { array ->
+            require(array.length() <= 100_000)
+            (0 until array.length()).map { array.getString(it).also { id -> require(id in trackIds) } }
+        }
+        val events = rows("events", 200_000).map { ListeningEvent(it.text("id", 160), it.text("track", 160), it.getLong("at"), it.getLong("ms"), it.getBoolean("counted")) }
+        require(events.all { it.trackId in trackIds && it.listenedMs >= 0 && it.startedAt >= 0 })
+        val moods = (root.optJSONArray("moods") ?: JSONArray()).let { array ->
+            require(array.length() <= 400_000)
+            (0 until array.length()).map { array.getJSONObject(it).let { row -> MoodTag(row.text("track", 160), row.text("mood", 100)) } }
+        }
+        require(moods.all { it.trackId in trackIds && Mood.fromLabel(it.mood) != null })
+        // Validate settings before touching the database, so malformed imports are rejected atomically.
+        val equalizer = root.optString("equalizer", "")
+        val restorePreference = if (root.has("restoreQueue")) root.getBoolean("restoreQueue") else null
+        if (equalizer.isNotBlank()) settings.validateEqualizerMerge(equalizer)
+        db.withTransaction {
+            val dao = db.musicDao()
+            val current = dao.allTracks()
+            val byId = current.associateBy { it.trackId }
+            val byHash = current.groupBy { it.fingerprint }
+            val mapping = mutableMapOf<String, String>()
+            val claimed = mutableSetOf<String>()
+            val added = mutableListOf<Track>()
+            tracks.forEach { track ->
+                val exact = byId[track.trackId]?.takeIf { it.fingerprint == track.fingerprint && it.trackId !in claimed }
+                val match = exact ?: byHash[track.fingerprint]?.filter { it.trackId !in claimed }?.singleOrNull()
+                val id = match?.trackId ?: if (track.trackId !in byId && track.trackId !in claimed) track.trackId else UUID.randomUUID().toString()
+                mapping[track.trackId] = id
+                claimed += id
+                if (match == null) added += track.copy(trackId = id)
+            }
+            added.map { it.sourceId }.distinct().forEach { dao.upsertSource(MusicSourceEntity(it, "Source restaurée")) }
+            dao.upsertTracks(added)
+            dao.insertSearch(added.map { TrackSearch(it.trackId, SearchText.document(it.title, it.artist, it.album)) })
+            val existingPlaylists = dao.allPlaylists().map { it.playlistId }.toSet()
+            playlists.filter { it.playlistId !in existingPlaylists }.forEach { dao.savePlaylist(it) }
+            val existingEntries = dao.allEntries().groupBy { it.playlistId }
+            entries.groupBy { it.playlistId }.forEach { (playlist, incoming) ->
+                val old = existingEntries[playlist].orEmpty()
+                val existingIds = old.map { it.trackId }.toSet()
+                val start = (old.maxOfOrNull { it.position } ?: -1) + 1
+                dao.saveEntries(incoming.sortedBy { it.position }.map { mapping.getValue(it.trackId) }.filter { it !in existingIds }.distinct().mapIndexed { index, id -> PlaylistTrack(playlist, id, start + index) })
+            }
+            favorites.forEach { dao.addFavorite(Favorite(mapping.getValue(it))) }
+            val existingEvents = dao.allEvents().map { it.eventId }.toSet()
+            events.filter { it.eventId !in existingEvents }.forEach { dao.saveEvent(it.copy(trackId = mapping.getValue(it.trackId))) }
+            moods.forEach { dao.addMood(it.copy(trackId = mapping.getValue(it.trackId))) }
+        }
+        restorePreference?.let { settings.setRestoreQueue(it) }
+        if (equalizer.isNotBlank()) settings.mergeEqualizer(equalizer)
+        return "Sauvegarde fusionnée : ${playlists.size} playlists. Actualisez la musique pour retrouver les fichiers."
+    }
+    companion object { const val MAX_BYTES = 32 * 1024 * 1024 }
+}

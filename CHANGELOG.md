@@ -1,0 +1,80 @@
+# Journal des versions
+
+
+## Non publié — 11 décembre 2026
+
+- Outils de fichiers repris d’AudioForge, dans le menu d’un titre : modification du titre, de l’artiste, de l’album et de la pochette directement dans le fichier, sans réencodage, avec accord Android ; conversion en MP3, M4A, Opus ou FLAC vers Musique/Impulsion.
+- L’identité d’un titre modifié par Impulsion est conservée (nouvelle empreinte adoptée), avec ses favoris, playlists, humeurs et écoutes. Aucune migration Room.
+- Publication dans Musique/Impulsion regroupée pour les téléchargements et les conversions.
+- Import : liste TXT/M3U de liens, playlists Spotify au-delà de 100 titres via le lecteur web public, doublons reconnus par ISRC (Deezer), jusqu’à 8 sources par titre, estimation de la taille et de l’espace libre dès 20 titres.
+
+## 0.5.0 — 25 novembre 2026
+
+- Import/export M3U8 avec aperçu et rapprochement manuel ; entrées indisponibles conservées.
+- Exclusion réversible de dossiers, jeton MediaStore persistant et actualisation au premier plan.
+- Statistiques sur 7 jours, le mois, l’année ou tout l’historique.
+- Tags et pochettes intégrés aux fichiers, corrections locales des informations.
+- Recherche facultative MusicBrainz/Cover Art Archive (seule fonction réseau) : nouvel essai si le service est chargé, échecs repris, pochette de l’album en repli.
+- Migrations Room 3→4→5 sans perte de données.
+## 0.4.1 — 24 novembre 2026
+
+- Écran En écoute : vinyle noir, bras de lecture, progression circulaire et barre de progression.
+- Vinyle animé pendant la lecture, avec arrêt en pause et respect des réglages système d’animation.
+- Recherche par toucher ou glissement sur le cercle et commandes directes pour l’aléatoire, la répétition du titre et celle de la file.
+
+## 0.4.0 — 17 novembre 2026
+
+- Tri des titres et des favoris par titre, artiste, album, ajout récent ou durée, mémorisé entre deux lancements.
+- Doublons retirés automatiquement : les fichiers identiques (même empreinte SHA-256) n’apparaissent qu’une fois et leurs favoris, playlists, humeurs et écoutes sont regroupés sur la copie gardée. Aucun fichier audio n’est effacé ; aucune migration Room.
+
+Voir `docs/VALIDATION_0.4.md` pour les contrôles effectués et leurs limites.
+
+## 0.3.2 — 12 novembre 2026
+
+- Bouton Précédent ajouté au mini-lecteur, à gauche de Lecture/Pause et Suivant. Il utilise la même commande que le lecteur plein écran : redémarrer le morceau après quelques secondes, sinon revenir au précédent.
+
+## 0.3.1 — 12 novembre 2026
+
+- Égaliseur logiciel intégré au flux PCM Media3 à la place de l’effet du téléphone, pour contourner les coupures signalées à l’activation. Aucun changement de sortie audio lors du basculement ; profils existants conservés.
+- Onglet Égaliseur entre Recherche et Playlists, dans la barre inférieure et le rail sur grand écran.
+- Permission MODIFY_AUDIO_SETTINGS retirée ; aucune nouvelle dépendance.
+
+## 0.3.0 — 10 novembre 2026
+
+- Égaliseur corrigé : curseurs et profils l’activent, état réel et bandes de l’appareil affichés, nouvelle tentative d’attache à la lecture.
+- Migration Room 2→3 : numéro de piste et de disque, artiste d’album, année et date d’ajout ; albums lus dans l’ordre, compilations regroupées.
+- Minuterie de sommeil, reprise après erreur de lecture (« Réessayer », « Passer le titre »), saut dans la file, « Tout lire » et « Aléatoire ».
+- Liaison manuelle confirmée et retrait des titres indisponibles ; journal de diagnostic local exportable.
+- Performances : position publiée séparément, regroupements hors interface, pochettes en parallèle, actualisation sans écriture inutile, file enregistrée seulement quand elle change.
+- Retour Android dans la bibliothèque, Précédent qui redémarre le titre, icônes de favoris et de playlists, pluriels, accès aux réglages Android si l’autorisation est refusée.
+- Code découpé par fonctionnalité, Dependabot et workflow manuel de tests sur émulateur.
+
+Voir `docs/VALIDATION_0.3.md` pour les contrôles effectués et leurs limites.
+
+## 0.2.0 — 9 novembre 2026
+
+- Refonte bleu/violet et surfaces translucides d’après la référence fournie, lecteur circulaire, navigation adaptative et collection de vinyles.
+- Recherche normalisée FTS4, scan incrémental des empreintes, diagnostic des fichiers illisibles, cache de pochettes borné et repli sur l’image intégrée.
+- Sauvegarde JSON complète ou de playlists seules ; import validé et fusion sans suppression des données existantes.
+- Égaliseur basses/médiums/aigus et profils persistants avec signalement des capacités matérielles.
+- Mix locaux Calme, Énergie, Concentration et Entraînement, classés manuellement et sauvegardés.
+- Migration Room 1→2 et tests sur 10 000 titres, restauration et fichiers corrompus.
+- Licence MIT, clé de production locale protégée par Windows, contrôle du certificat et scripts de compilation/récupération.
+
+Voir `docs/VALIDATION_0.2.md` pour les contrôles effectués et leurs limites. Le propriétaire doit sauvegarder la clé de récupération avant une diffusion durable.
+
+## 0.1.0 — 8 novembre 2026
+
+Première version de développement de Pulse Music.
+
+- Bibliothèque locale MediaStore avec métadonnées, pochettes, albums et artistes.
+- Lecture Media3 dans un service indépendant des écrans, mini-lecteur et lecteur complet.
+- File d'attente modifiable, aléatoire, répétition et restauration en pause.
+- Favoris, playlists, historique et statistiques persistants avec Room.
+- Recherche réactive par titre, artiste et album.
+- Identités internes et conservation des références des fichiers indisponibles.
+- Interface sombre en français et contrôle visuel à 130 % de taille de texte.
+- Neuf tests JVM et quatre tests Android réussis localement sur émulateur Android 11 ; détails dans `docs/VALIDATION.md`.
+- Documentation illustrée, inventaire des licences et workflow GitHub de compilation/tests JVM.
+
+Cette version ne comprend pas de NAS, de streaming ou de téléchargement réseau. Les essais sur téléphone, Bluetooth et Android récent restent à effectuer. Aucune release de production n'est publiée.
