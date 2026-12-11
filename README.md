@@ -2,12 +2,31 @@
 
 Application Android qui réunit **Pulse Music** (lecteur hors ligne) et **AudioForge** (récupération et conversion audio).
 
-APK de test (Android 8.0 minimum), un par architecture :
-- `Impulsion-Music-1.0.0-arm64-v8a-debug.apk` (47 Mo) : la plupart des téléphones récents.
-- `Impulsion-Music-1.0.0-armeabi-v7a-debug.apk` (45 Mo) : anciens téléphones 32 bits.
-- `Impulsion-Music-1.0.0-x86_64-debug.apk` (49 Mo) : émulateurs.
+Gratuite, sans publicité, sans compte et sans collecte de données. La lecture fonctionne entièrement hors ligne.
 
-Identifiant `be.raph.impulsion` : l’application s’installe à côté de Pulse Music sans la remplacer.
+## En bref
+
+- **Écouter** la musique enregistrée sur le téléphone : albums, artistes, favoris, playlists, recherche, égaliseur, minuterie, statistiques.
+- **Importer** de l’audio à partir d’un lien (YouTube, SoundCloud, Bandcamp…) ou d’une playlist Deezer ou Spotify, en MP3, M4A, Opus ou FLAC.
+- **Modifier** le titre, l’artiste et la pochette d’un fichier, ou le **convertir** dans un autre format, sans réseau.
+
+## Installer
+
+Android 8.0 ou plus récent.
+
+1. Ouvrez la page [Releases](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases) depuis votre téléphone.
+2. Téléchargez l’APK qui correspond à votre appareil :
+   - `Impulsion-Music-1.0.0-arm64-v8a-debug.apk` (47 Mo) : la plupart des téléphones récents. **En cas de doute, prenez celui-ci.**
+   - `Impulsion-Music-1.0.0-armeabi-v7a-debug.apk` (45 Mo) : anciens téléphones 32 bits.
+   - `Impulsion-Music-1.0.0-x86_64-debug.apk` (49 Mo) : émulateurs (BlueStacks, Android Studio).
+3. Ouvrez le fichier téléchargé. Android demande d’autoriser l’installation depuis votre navigateur ou votre gestionnaire de fichiers : acceptez pour cette application uniquement.
+4. Au premier lancement, autorisez l’accès à la musique : Impulsion en a besoin pour lister vos fichiers. Autorisez les notifications pour suivre les téléchargements.
+
+L’application n’est pas sur le Play Store : Play Protect peut afficher un avertissement, c’est normal pour une application installée à la main. Identifiant `be.raph.impulsion` : elle s’installe à côté de Pulse Music sans la remplacer.
+
+## Usage responsable
+
+Impulsion Music est un outil. Vous êtes responsable de ce que vous en faites. N’importez que des contenus que vous avez le droit d’enregistrer : vos propres créations, des œuvres sous licence libre ou dans le domaine public, ou des contenus dont l’auteur autorise le téléchargement. La copie d’œuvres protégées sans autorisation peut être illégale dans votre pays, et les conditions d’utilisation de plusieurs plateformes, dont YouTube et Spotify, interdisent le téléchargement. Impulsion n’héberge et ne fournit aucun contenu.
 
 ## Fonctions
 
