@@ -3,6 +3,7 @@ package be.raph.pulse.feature.edit
 import android.app.Application
 import android.content.IntentSender
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import be.raph.pulse.PulseApplication
@@ -39,7 +40,7 @@ class AudioEditViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun saveTags(track: Track, tags: FileTags, cover: Uri?) = run("Modification du fichier") {
         require(tags.title.isNotBlank() && tags.artist.isNotBlank()) { "Titre et artiste sont obligatoires." }
-        val original = app.audioTools.stage(Uri.parse(track.contentUri), extension(track))
+        val original = app.audioTools.stage(track.contentUri.toUri(), extension(track))
         try {
             val edited = app.audioTools.retag(original, tags, cover.takeIf { AudioEditRules.acceptsCover(extension(track)) })
             pending = Pending(track, original, edited, cover != null)
@@ -62,7 +63,7 @@ class AudioEditViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun convert(track: Track, format: AudioFormat) = run("Conversion") {
-        val original = app.audioTools.stage(Uri.parse(track.contentUri), extension(track))
+        val original = app.audioTools.stage(track.contentUri.toUri(), extension(track))
         try {
             val path = app.audioTools.convert(original, "${track.artist} - ${track.title}", format)
             app.repository.refresh()
@@ -76,7 +77,7 @@ class AudioEditViewModel(application: Application) : AndroidViewModel(applicatio
 
     private suspend fun write(consentGiven: Boolean) {
         val job = pending ?: return
-        when (val outcome = app.audioTools.writeBack(Uri.parse(job.track.contentUri), job.track.mediaPath, job.edited, job.original, consentGiven)) {
+        when (val outcome = app.audioTools.writeBack(job.track.contentUri.toUri(), job.track.mediaPath, job.edited, job.original, consentGiven)) {
             is WriteResult.NeedsConsent -> permission.value = EditPermission.Consent(outcome.sender)
             WriteResult.NeedsStoragePermission -> permission.value = EditPermission.Storage
             is WriteResult.Written -> {

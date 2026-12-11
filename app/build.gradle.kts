@@ -15,13 +15,17 @@ android {
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Contact sent in the User-Agent of MusicBrainz requests, as its rules require (project page, never a personal address).
-        val metadataContact = (project.findProperty("pulse.metadataContact") as String?) ?: "https://github.com/raphaelmounirpro-creator/Lecteur-Audio-"
+        val metadataContact = (project.findProperty("pulse.metadataContact") as String?) ?: "https://github.com/raphaelmounirpro-creator/Impulsion-music"
         buildConfigField("String", "METADATA_CONTACT", "\"$metadataContact\"")
     }
     buildFeatures { compose = true; buildConfig = true }
+    // Key that signed the published v1.0.0 APKs: another key makes Android refuse updates (users would lose their data).
+    // Not in git: back it up outside this PC.
     signingConfigs.getByName("debug") {
-        val localKey = rootProject.file(".tools/impulsion-debug.keystore")
-        if (localKey.exists()) storeFile = localKey
+        val publishedKey = rootProject.file(".tools/android-user/debug.keystore")
+        // GitHub CI builds are never published: they may use the default debug key.
+        if (publishedKey.exists()) storeFile = publishedKey
+        else require(System.getenv("CI") != null) { "Clé de signature absente : restaurer .tools/android-user/debug.keystore (voir docs/PRODUCTION.md)." }
     }
     val releaseStore = System.getenv("PULSE_RELEASE_KEYSTORE")
     if (!releaseStore.isNullOrBlank()) signingConfigs.create("production") {
@@ -73,8 +77,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.8.0")
     implementation("androidx.media3:media3-session:1.8.0")
     implementation("androidx.work:work-runtime-ktx:2.10.3")
-    implementation("io.github.junkfood02.youtubedl-android:library:0.17.4")
-    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.17.4")
+    implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.os.StatFs
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import be.raph.pulse.PulseApplication
@@ -61,7 +62,7 @@ class ImportViewModel(application: Application) : AndroidViewModel(application) 
 
     fun chooseFormat(value: AudioFormat) {
         format.value = value
-        prefs.edit().putString("format", value.name).apply()
+        prefs.edit { putString("format", value.name) }
     }
 
     fun analyze(library: List<Track>) {
@@ -188,6 +189,7 @@ class ImportViewModel(application: Application) : AndroidViewModel(application) 
     fun cancel(id: String) = app.downloads.cancel(id)
     fun retry(id: String) = app.downloads.retry(id)
     fun cancelAll() = app.downloads.cancelAll()
+    fun resumeInterrupted() = app.downloads.resumeInterrupted()
     fun clearFinished() = app.downloads.clearFinished()
 
     fun updateEngine() {

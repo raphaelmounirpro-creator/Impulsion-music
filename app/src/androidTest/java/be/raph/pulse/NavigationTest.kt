@@ -18,9 +18,11 @@ class NavigationTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     @Test fun equalizerProfilesCanBeSavedAppliedAndRemoved() {
         val profileName = "Profil QA ${System.nanoTime()}"
-        compose.onNodeWithText("Recherche").performClick()
-        compose.onNode(hasText("Égaliseur") and isSelectable()).performClick()
-        compose.onNode(hasText("Égaliseur") and isSelected()).assertExists()
+        // Since Impulsion, the equalizer is reached from Settings (the bar holds Importer instead).
+        compose.onNodeWithContentDescription("Paramètres").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Égaliseur et profils audio"))
+        compose.onNodeWithText("Égaliseur et profils audio").performClick()
+        compose.onNodeWithText("Égaliseur").assertIsDisplayed()
         compose.onNodeWithText("Playlists").assertIsDisplayed()
         compose.onNodeWithContentDescription("Basses").assertExists()
         compose.onNodeWithContentDescription("Médiums").assertExists()

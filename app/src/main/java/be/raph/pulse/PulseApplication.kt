@@ -22,7 +22,11 @@ import be.raph.pulse.data.download.MediaEngine
 import be.raph.pulse.data.download.IsrcIndex
 import be.raph.pulse.data.download.SpotifyWebReader
 import be.raph.pulse.data.edit.LocalAudioTools
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import java.io.File
 
 class PulseApplication : Application() {
@@ -43,7 +47,17 @@ class PulseApplication : Application() {
     val spotifyWeb by lazy { SpotifyWebReader(this) }
     val audioTools by lazy { LocalAudioTools(this, mediaEngine) }
     val catalogs by lazy { CatalogClient("Mozilla/5.0 (Linux; Android) ImpulsionMusic/${BuildConfig.VERSION_NAME}") }
-    val downloads by lazy { DownloadQueue(this, mediaEngine, diagnostics, isrcIndex) { DownloadService.start(this) } }
+    val downloads by lazy { DownloadQueue(this, mediaEngine, diagnostics, isrcIndex, audioTools, File(filesDir, "download-queue.json")) { DownloadService.start(this) } }
     /** Link received through Android "Share", waiting for the import screen. */
     val sharedLink = MutableStateFlow<String?>(null)
+
+    override fun onCreate() {
+        super.onCreate()
+        // A file rewrite interrupted by the app being killed gets its original back before anything else.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { audioTools.recoverInterrupted() }
+                .onSuccess { if (it > 0) diagnostics.record("Fichier rétabli après interruption") }
+                .onFailure { diagnostics.record("Rétablissement d’un fichier", it) }
+        }
+    }
 }

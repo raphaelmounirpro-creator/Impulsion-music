@@ -11,6 +11,7 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import androidx.core.net.toUri
 import be.raph.pulse.data.download.AudioFormat
 import be.raph.pulse.data.download.EngineException
 import be.raph.pulse.data.download.MediaEngine
@@ -42,15 +43,21 @@ object AudioEditRules {
     fun canEdit(extension: String) = extension.lowercase() in EDITABLE
     fun acceptsCover(extension: String) = extension.lowercase() in WITH_COVER
 
-    /** FFmpeg arguments that copy the audio unchanged and replace title, artist, album and, optionally, the cover. */
-    fun tagArguments(input: String, cover: String?, output: String, extension: String, tags: FileTags): List<String> {
+    /**
+     * FFmpeg arguments that copy the audio unchanged and replace title, artist, album, optionally the ISRC and the
+     * cover. With [knownOnly], blank values keep what the file already holds instead of clearing it (downloads).
+     * Values are separate arguments: any character, ":" included, is written as is.
+     */
+    fun tagArguments(input: String, cover: String?, output: String, extension: String, tags: FileTags, isrc: String = "", knownOnly: Boolean = false): List<String> {
         val ext = extension.lowercase()
         val args = mutableListOf("-y", "-i", input)
         if (cover != null) args += listOf("-i", cover)
         args += listOf("-map", "0:a")
         if (cover != null) args += listOf("-map", "1:0") else if (acceptsCover(ext)) args += listOf("-map", "0:v?")
         args += listOf("-c", "copy", "-map_metadata", "0")
-        args += listOf("-metadata", "title=${tags.title.trim()}", "-metadata", "artist=${tags.artist.trim()}", "-metadata", "album=${tags.album.trim()}")
+        listOf("title" to tags.title, "artist" to tags.artist, "album" to tags.album, "isrc" to isrc).forEach { (key, value) ->
+            if (!(value.isBlank() && (knownOnly || key == "isrc"))) args += listOf("-metadata", "$key=${value.trim()}")
+        }
         if (cover != null) args += listOf("-disposition:v:0", "attached_pic")
         if (ext == "mp3") args += listOf("-id3v2_version", "3")
         return args + output
@@ -80,6 +87,8 @@ object AudioEditRules {
  */
 class LocalAudioTools(private val context: Context, private val engine: MediaEngine) {
     private val work = File(context.cacheDir, "edit")
+    /** Originals kept while a file is rewritten, until the new content is fully written. */
+    private val guards = File(context.filesDir, "edit-pending")
 
     /** Copies [source] in the app cache; refuses files above [AudioEditRules.MAX_BYTES]. */
     suspend fun stage(source: Uri, extension: String): File = withContext(Dispatchers.IO) {
@@ -102,7 +111,7 @@ class LocalAudioTools(private val context: Context, private val engine: MediaEng
     }
 
     /** Writes [tags] (and [cover], a JPEG or PNG) into a copy of [original]; the audio stream is not re-encoded. */
-    suspend fun retag(original: File, tags: FileTags, cover: Uri?): File = withContext(Dispatchers.IO) {
+    suspend fun retag(original: File, tags: FileTags, cover: Uri?, isrc: String = "", knownOnly: Boolean = false): File = withContext(Dispatchers.IO) {
         val ext = original.extension
         val coverFile = cover?.let { uri ->
             File(original.parentFile, "cover").also { file ->
@@ -111,7 +120,7 @@ class LocalAudioTools(private val context: Context, private val engine: MediaEng
             }
         }
         val output = File(original.parentFile, "edited.$ext")
-        ffmpeg(AudioEditRules.tagArguments(original.absolutePath, coverFile?.absolutePath, output.absolutePath, ext, tags))
+        ffmpeg(AudioEditRules.tagArguments(original.absolutePath, coverFile?.absolutePath, output.absolutePath, ext, tags, isrc, knownOnly))
         if (!AudioEditRules.sameDuration(durationMs(original), durationMs(output))) throw EngineException("Le fichier modifié n’a pas la même durée ; l’original est conservé.")
         output
     }
@@ -127,7 +136,8 @@ class LocalAudioTools(private val context: Context, private val engine: MediaEng
 
     /**
      * Replaces the content of [target] by [edited]. Android asks the user once for files Impulsion did not create.
-     * If copying fails after the file was emptied, the original bytes are written back.
+     * The original is first saved in private storage (never cleared by Android): if copying fails it is written back
+     * at once, and if the app is killed meanwhile, [recoverInterrupted] writes it back at the next launch.
      */
     suspend fun writeBack(target: Uri, mediaPath: String, edited: File, original: File, consentGiven: Boolean): WriteResult = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT < 29 && context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
@@ -135,9 +145,14 @@ class LocalAudioTools(private val context: Context, private val engine: MediaEng
         }
         // Android 11+ grants write access on the URI of the file's own volume: write through that same URI.
         val uri = if (Build.VERSION.SDK_INT >= 30) concrete(target) else target
+        val guard = guard(uri, mediaPath, original)
         try {
             copyInto(uri, edited)
+            val written = storedLength(uri)
+            if (written >= 0 && written != edited.length()) throw IOException("Taille écrite inattendue")
         } catch (denied: SecurityException) {
+            // Refused before anything was written: the file is unchanged.
+            guard.deleteRecursively()
             if (consentGiven) throw denied
             return@withContext when {
                 Build.VERSION.SDK_INT >= 30 -> WriteResult.NeedsConsent(MediaStore.createWriteRequest(context.contentResolver, listOf(uri)).intentSender)
@@ -145,12 +160,54 @@ class LocalAudioTools(private val context: Context, private val engine: MediaEng
                 else -> throw denied
             }
         } catch (failure: IOException) {
-            runCatching { copyInto(uri, original) }
+            if (runCatching { copyInto(uri, original) }.isFailure) {
+                throw EngineException("Écriture interrompue ; l’original sera rétabli au prochain lancement.", failure)
+            }
+            guard.deleteRecursively()
             throw EngineException("Écriture interrompue ; le fichier d’origine a été rétabli.", failure)
         }
+        guard.deleteRecursively()
         if (mediaPath.isNotBlank()) MediaScannerConnection.scanFile(context, arrayOf(mediaPath), null, null)
         WriteResult.Written(sha256(edited))
     }
+
+    /**
+     * Writes back the originals of rewrites interrupted by the app being killed. A file that cannot be reached any
+     * more gets its original published in Music/Impulsion instead, so it is never lost. Returns how many were saved.
+     */
+    suspend fun recoverInterrupted(): Int = withContext(Dispatchers.IO) {
+        guards.listFiles().orEmpty().count { guard ->
+            val original = File(guard, GUARD_ORIGINAL)
+            val target = File(guard, GUARD_TARGET).takeIf(File::exists)?.readLines()
+            if (!original.exists() || target.isNullOrEmpty()) {
+                guard.deleteRecursively()
+                return@count false
+            }
+            val uri = target[0].toUri()
+            val mediaPath = target.getOrElse(1) { "" }
+            val saved = runCatching {
+                copyInto(uri, original)
+                if (mediaPath.isNotBlank()) MediaScannerConnection.scanFile(context, arrayOf(mediaPath), null, null)
+            }.isSuccess || runCatching {
+                val name = mediaPath.substringAfterLast('/').substringBeforeLast('.').ifBlank { "Titre" }
+                val extension = mediaPath.substringAfterLast('.', "mp3")
+                MusicFolder.publish(context, original.copyTo(File(guard, "$name (original).$extension"), overwrite = true))
+            }.isSuccess
+            if (saved) guard.deleteRecursively()
+            saved
+        }
+    }
+
+    private fun guard(uri: Uri, mediaPath: String, original: File): File =
+        File(guards, UUID.randomUUID().toString()).apply {
+            mkdirs()
+            original.copyTo(File(this, GUARD_ORIGINAL))
+            File(this, GUARD_TARGET).writeText("$uri\n$mediaPath")
+        }
+
+    /** Size Android reports for the written file, or -1 when it cannot tell. */
+    private fun storedLength(uri: Uri): Long =
+        runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } }.getOrNull() ?: -1
 
     fun discard(file: File) { file.parentFile?.takeIf { it.parentFile == work }?.deleteRecursively() }
 
@@ -206,5 +263,10 @@ class LocalAudioTools(private val context: Context, private val engine: MediaEng
             }
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private companion object {
+        const val GUARD_ORIGINAL = "original"
+        const val GUARD_TARGET = "target.txt"
     }
 }

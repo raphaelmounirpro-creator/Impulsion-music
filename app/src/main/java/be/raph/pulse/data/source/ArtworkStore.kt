@@ -2,6 +2,7 @@ package be.raph.pulse.data.source
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.core.graphics.scale
 import java.io.File
 import java.security.MessageDigest
 
@@ -21,7 +22,7 @@ class ArtworkStore(private val directory: File, private val maxBytes: Long = 150
         while (bounds.outWidth / (sample * 2) >= SIDE && bounds.outHeight / (sample * 2) >= SIDE) sample *= 2
         val decoded = BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         val scale = SIDE.toFloat() / maxOf(decoded.width, decoded.height)
-        val bitmap = if (scale < 1f) Bitmap.createScaledBitmap(decoded, (decoded.width * scale).toInt().coerceAtLeast(1), (decoded.height * scale).toInt().coerceAtLeast(1), true) else decoded
+        val bitmap = if (scale < 1f) decoded.scale((decoded.width * scale).toInt().coerceAtLeast(1), (decoded.height * scale).toInt().coerceAtLeast(1)) else decoded
         directory.mkdirs()
         val target = File(directory, "${hash(key)}.jpg")
         val temporary = File(directory, "${target.name}.tmp")

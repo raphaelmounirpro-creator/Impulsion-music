@@ -20,7 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import be.raph.pulse.core.designsystem.GlassSurface
 import be.raph.pulse.core.designsystem.duration
 import be.raph.pulse.data.database.Track
@@ -52,7 +53,8 @@ fun ImportScreen(model: ImportViewModel, library: List<Track>, snackbar: Snackba
     var estimate by remember { mutableStateOf<SpaceEstimate?>(null) }
     val listPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { model.importList(it, library) } }
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
 
     val shared by model.sharedLink.collectAsStateWithLifecycle()
     LaunchedEffect(shared) { if (model.takeSharedLink()) model.analyze(library) }
@@ -109,7 +111,12 @@ fun ImportScreen(model: ImportViewModel, library: List<Track>, snackbar: Snackba
                         trailingIcon = { if (link.isNotEmpty()) IconButton(onClick = { model.link.value = "" }) { Icon(Icons.Default.Close, "Effacer le lien") } },
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { clipboard.getText()?.text?.let { model.link.value = it.trim() } }) { Text("Coller") }
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)
+                                    ?.toString()?.trim()?.takeIf(String::isNotEmpty)?.let { model.link.value = it }
+                            }
+                        }) { Text("Coller") }
                         if (analyzing) OutlinedButton(onClick = model::cancelAnalysis) {
                             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("Arrêter")
                         } else Button(onClick = { model.analyze(library) }, enabled = link.isNotBlank()) { Text("Analyser") }
@@ -173,7 +180,8 @@ fun ImportScreen(model: ImportViewModel, library: List<Track>, snackbar: Snackba
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val done = jobs.count { it.state is JobState.Done }
                     Text("Téléchargements · $done/${jobs.size}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    if (jobs.any { !it.finished }) TextButton(onClick = model::cancelAll) { Text("Tout annuler") }
+                    if (jobs.any { it.state == JobState.Interrupted }) TextButton(onClick = model::resumeInterrupted) { Text("Tout reprendre") }
+                    if (jobs.any { it.unfinishedWork }) TextButton(onClick = model::cancelAll) { Text("Tout annuler") }
                     if (jobs.any { it.finished }) TextButton(onClick = model::clearFinished) { Text("Effacer terminés") }
                 }
             }
@@ -217,6 +225,7 @@ private fun JobRow(job: DownloadJob, model: ImportViewModel) {
                     is JobState.Done -> "Ajouté · ${state.path}"
                     is JobState.Failed -> state.reason
                     JobState.Cancelled -> "Annulé"
+                    JobState.Interrupted -> "Interrompu à l'arrêt de l'app · appuyez sur Reprendre"
                 }
                 Text(
                     status, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -229,7 +238,9 @@ private fun JobRow(job: DownloadJob, model: ImportViewModel) {
                 }
             }
             when (job.state) {
-                is JobState.Failed, JobState.Cancelled -> IconButton(onClick = { model.retry(job.id) }) { Icon(Icons.Default.Refresh, "Réessayer") }
+                is JobState.Failed, JobState.Cancelled, JobState.Interrupted -> IconButton(onClick = { model.retry(job.id) }) {
+                    Icon(Icons.Default.Refresh, if (job.state == JobState.Interrupted) "Reprendre" else "Réessayer")
+                }
                 is JobState.Done -> Unit
                 else -> IconButton(onClick = { model.cancel(job.id) }) { Icon(Icons.Default.Close, "Annuler") }
             }

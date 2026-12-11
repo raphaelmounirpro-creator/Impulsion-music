@@ -1,6 +1,7 @@
 package be.raph.pulse.data.download
 
 import android.content.Context
+import androidx.core.content.edit
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
@@ -40,16 +41,18 @@ class MediaEngine(private val context: Context) {
             }
         }
         ready = true
-        updateIfStale()
     }
 
-    /** Sites change often: an embedded yt-dlp older than a day is refreshed before use (failure is not fatal). */
+    /**
+     * Sites change often: an embedded yt-dlp older than a day is refreshed (failure is not fatal). Called only when the
+     * user analyzes a link or searches a source, never when a screen merely opens.
+     */
     private suspend fun updateIfStale() = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences("engine", Context.MODE_PRIVATE)
         if (System.currentTimeMillis() - prefs.getLong("checked", 0) < DAY_MS) return@withContext
         try {
             YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel._STABLE)
-            prefs.edit().putLong("checked", System.currentTimeMillis()).apply()
+            prefs.edit { putLong("checked", System.currentTimeMillis()) }
         } catch (offline: YoutubeDLException) {
             android.util.Log.w("MediaEngine", "Mise à jour automatique impossible", offline)
         }
@@ -60,7 +63,7 @@ class MediaEngine(private val context: Context) {
     /** Downloads the latest stable yt-dlp: sites change often and an old extractor stops working. */
     suspend fun update(): String = withContext(Dispatchers.IO) {
         ensureReady()
-        context.getSharedPreferences("engine", Context.MODE_PRIVATE).edit().putLong("checked", System.currentTimeMillis()).apply()
+        context.getSharedPreferences("engine", Context.MODE_PRIVATE).edit { putLong("checked", System.currentTimeMillis()) }
         try {
             when (YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel._STABLE)) {
                 YoutubeDL.UpdateStatus.DONE -> "Moteur mis à jour : ${YoutubeDL.getInstance().version(context)}"
@@ -111,8 +114,8 @@ class MediaEngine(private val context: Context) {
     }
 
     /**
-     * Downloads the best audio stream of [url] into [folder], converted to [format], with title, artist,
-     * album and (MP3/M4A) a square cover. Catalog values replace the page's when they are known.
+     * Downloads the best audio stream of [url] into [folder], converted to [format], with the page's tags and
+     * (MP3/M4A) a square cover. Catalog values are written afterwards by FFmpeg (see DownloadQueue).
      */
     suspend fun download(url: String, item: ImportItem, format: AudioFormat, folder: File, processId: String, progress: (Float) -> Unit): File =
         withContext(Dispatchers.IO) {
@@ -133,10 +136,6 @@ class MediaEngine(private val context: Context) {
                     // Centered square cover instead of a 16:9 video frame.
                     addOption("--ppa", "ThumbnailsConvertor+FFmpeg_o:-c:v mjpeg -vf crop=\"'if(gt(ih,iw),iw,ih)':'if(gt(iw,ih),ih,iw)'\"")
                 }
-                fixedTag("title", item.title)
-                fixedTag("artist", item.artist)
-                fixedTag("album", item.album)
-                fixedTag("isrc", item.isrc)
                 addOption("-o", File(folder, "${fileName(item)}.%(ext)s").absolutePath)
             }
             try {
@@ -150,14 +149,9 @@ class MediaEngine(private val context: Context) {
 
     fun cancel(processId: String) { YoutubeDL.getInstance().destroyProcessById(processId) }
 
-    /** Writes a known value into a metadata field. The empty "%(id&|)s" makes yt-dlp read FROM as a template. */
-    private fun YoutubeDLRequest.fixedTag(field: String, value: String) {
-        if (value.isBlank()) return
-        addOption("--parse-metadata", "%(id&|)s" + value.replace("%", "%%") + ":(?P<meta_$field>.+)")
-    }
-
     private suspend fun dumpJson(request: YoutubeDLRequest): JSONObject {
         ensureReady()
+        updateIfStale()
         request.addOption("-J")
         request.addOption("--no-warnings")
         return try {

@@ -36,6 +36,10 @@ Ce script demande un mot de passe de récupération, puis exporte la même clé 
 
 Pour reconstruire sur un autre système, configurer `PULSE_RELEASE_KEYSTORE`, `PULSE_RELEASE_STORE_PASSWORD`, `PULSE_RELEASE_KEY_ALIAS` et éventuellement `PULSE_RELEASE_KEY_PASSWORD`, puis exécuter `assembleRelease`. Ne jamais écrire leurs valeurs dans un fichier versionné, une ligne de commande journalisée ou le README.
 
+## Clé des APK debug publiés (Impulsion Music)
+
+Les APK de la release GitHub v1.0.0 sont signés avec `.tools/android-user/debug.keystore` (empreinte SHA-256 du certificat : `e8de99cd466a9959faa1d6f95a1f828110bb058049e4c5cead6cbdff96e1062e`). `app/build.gradle.kts` utilise toujours cette clé pour les builds debug et refuse de compiler en local si elle manque (la CI GitHub, jamais publiée, utilise la clé par défaut). Une autre clé empêcherait les utilisateurs de mettre à jour l’app sans la désinstaller, donc sans perdre leurs données. Ce fichier n’est pas versionné : en garder une copie hors de ce PC.
+
 ## Passage depuis l’APK debug
 
 L’APK de débogage 0.1.0 et le nouvel APK debug 0.2.0 utilisent la même signature locale. Le nouvel APK debug peut donc mettre à jour la version précédente en conservant ses données, sous réserve des contrôles habituels d’Android.

@@ -111,7 +111,7 @@ fun SettingsScreen(music: MusicViewModel, model: SettingsViewModel, access: Libr
                 Text("Hors ligne, sans compte, publicité ni collecte. Les fichiers de sauvegarde peuvent contenir votre historique d’écoute : choisissez vous-même leur emplacement.")
             }
         }
-        item { Text("Impulsion Music · ${BuildConfig.VERSION_NAME} · licence MIT", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { Text("Impulsion Music · ${BuildConfig.VERSION_NAME} · licence GPL-3.0 (code Pulse Music : MIT) · source : github.com/raphaelmounirpro-creator/Impulsion-music",color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     pendingImport?.let { value ->
         AlertDialog(
