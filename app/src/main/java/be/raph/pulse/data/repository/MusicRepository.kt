@@ -48,15 +48,21 @@ class MusicRepository(private val db: MusicDatabase, private val source: MusicSo
         val token = source.changeToken()
         val previousToken = dao.scanToken(source.sourceId)
         if (onlyIfChanged && token != null && token == previousToken) return@withLock null
-        val cached = if (full) emptyList() else dao.sourceTracks(source.sourceId).map { CachedTrack(it.externalId, it.contentUri, it.fingerprint, it.scanStamp, it.tagsVersion) }
+        // A full rescan reuses no fingerprint (blank stamps) but still lists the identities to recognise.
+        val cached = dao.sourceTracks(source.sourceId).map {
+            CachedTrack(it.externalId, it.contentUri, it.fingerprint, if (full) "" else it.scanStamp, it.tagsVersion, it.sha256, it.durationMs)
+        }
         val scan = source.scan(cached, progress) // Never mark unavailable if permission/query fails.
         db.withTransaction {
             val stored = dao.sourceTracks(source.sourceId)
             val storedById = stored.associateBy { it.trackId }
-            val previous = stored.map { IdentityCandidate(it.trackId, it.externalId, it.fingerprint) }.groupBy { it.fingerprint }
+            val candidates = stored.map { IdentityCandidate(it.trackId, it.externalId, it.fingerprint, it.sha256) }
+            val byFingerprint = candidates.groupBy { it.fingerprint }
+            val bySha256 = candidates.filter { it.sha256.isNotEmpty() }.groupBy { it.sha256 }
             val claimed = mutableSetOf<String>()
             val matched = scan.tracks.map {
-                val id = TrackIdentity.match(it, previous[it.fingerprint].orEmpty(), claimed) ?: UUID.randomUUID().toString()
+                val sameHash = if (it.sha256.isEmpty()) emptyList() else bySha256[it.sha256].orEmpty()
+                val id = TrackIdentity.match(it, (byFingerprint[it.fingerprint].orEmpty() + sameHash).distinct(), claimed) ?: UUID.randomUUID().toString()
                 claimed += id
                 id to it
             }
@@ -179,12 +185,13 @@ class MusicRepository(private val db: MusicDatabase, private val source: MusicSo
     /**
      * Keeps the identity of a track whose file Impulsion just rewrote (new tags or cover): the stored fingerprint
      * becomes the new file's, so the next scan matches it with its favorites, playlists and history. The scan stamp
-     * is cleared so tags are read again. Corrections of the rewritten fields now live in the file and are dropped.
+     * is cleared so tags are read again, and the old full SHA-256 no longer describes the file. Corrections of the
+     * rewritten fields now live in the file and are dropped.
      */
     suspend fun adoptRewrittenFile(trackId: String, oldFingerprint: String, newFingerprint: String, coverChanged: Boolean) = db.withTransaction {
         val track = dao.track(trackId) ?: return@withTransaction
         if (track.fingerprint != oldFingerprint) return@withTransaction
-        dao.upsertTracks(listOf(track.copy(fingerprint = newFingerprint, scanStamp = "")))
+        dao.upsertTracks(listOf(track.copy(fingerprint = newFingerprint, sha256 = "", scanStamp = "")))
         metadata.override(trackId)?.let { old ->
             val kept = old.copy(title = null, artist = null, album = null,
                 coverPath = old.coverPath.takeUnless { coverChanged }, coverOrigin = old.coverOrigin.takeUnless { coverChanged })

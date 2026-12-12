@@ -30,6 +30,8 @@ data class Track(
     @ColumnInfo(defaultValue = "''") val coverOrigin: String = "",
     /** Version of the tag reader that filled the descriptive fields; older rows are read again without rehashing. */
     @ColumnInfo(defaultValue = "0") val tagsVersion: Int = 0,
+    /** Full SHA-256 of the file when known: the fingerprint of rows created before quick fingerprints, kept to recognise them. */
+    @ColumnInfo(defaultValue = "''") val sha256: String = "",
 )
 
 @Fts4(tokenizer = FtsOptions.TOKENIZER_UNICODE61)
@@ -227,7 +229,7 @@ interface MusicDao {
 
 @Database(
     entities = [Track::class, TrackSearch::class, MusicSourceEntity::class, MoodTag::class, Playlist::class, PlaylistTrack::class, Favorite::class, ListeningEvent::class, PlaybackSnapshot::class, MetadataOverride::class, MetadataLookup::class],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class MusicDatabase : RoomDatabase() {

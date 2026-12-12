@@ -75,4 +75,17 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         }
     }
 }
-val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+
+/**
+ * Quick fingerprints (version 1.2). Every fingerprint stored so far is a full SHA-256: it is copied into the new
+ * sha256 column, which lets later scans and backups recognise these tracks once their fingerprint becomes quick.
+ * No identity changes here: fingerprints are only replaced by the scan, track by track, when a file is hashed again.
+ */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE Track ADD COLUMN sha256 TEXT NOT NULL DEFAULT ''")
+        db.execSQL("UPDATE Track SET sha256 = fingerprint WHERE fingerprint != '' AND fingerprint NOT LIKE 'q1:%'")
+    }
+}
+
+val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)

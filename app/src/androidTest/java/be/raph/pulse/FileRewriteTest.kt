@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import be.raph.pulse.data.download.MediaEngine
 import be.raph.pulse.data.edit.LocalAudioTools
 import be.raph.pulse.data.edit.WriteResult
+import be.raph.pulse.data.source.FileFingerprint
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -16,7 +17,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import java.security.MessageDigest
 import java.util.UUID
 
 /**
@@ -49,7 +49,7 @@ class FileRewriteTest {
         val result = tools.writeBack(uri, "", edited, original, consentGiven = false)
 
         assertTrue("Impulsion's own file is writable without consent: $result", result is WriteResult.Written)
-        assertEquals(sha256("edited-content-longer"), (result as WriteResult.Written).fingerprint)
+        assertEquals(FileFingerprint.quick(edited), (result as WriteResult.Written).fingerprint)
         assertEquals("edited-content-longer", read(uri))
         assertTrue("No original may stay pending after a successful rewrite", guards.listFiles().orEmpty().isEmpty())
     }
@@ -105,5 +105,4 @@ class FileRewriteTest {
 
     private fun temp(content: String) = File.createTempFile("rewrite", ".mp3", context.cacheDir).apply { writeText(content); deleteOnExit() }
     private fun read(uri: Uri) = resolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
-    private fun sha256(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 }

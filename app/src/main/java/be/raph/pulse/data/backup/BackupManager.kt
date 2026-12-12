@@ -3,6 +3,8 @@ package be.raph.pulse.data.backup
 import androidx.room.withTransaction
 import be.raph.pulse.core.model.Mood
 import be.raph.pulse.core.model.SearchText
+import be.raph.pulse.core.model.TrackIdentity
+import be.raph.pulse.data.source.FileFingerprint
 import be.raph.pulse.data.SettingsStore
 import be.raph.pulse.data.database.*
 import be.raph.pulse.data.repository.M3U_SOURCE
@@ -26,6 +28,7 @@ class BackupManager(private val db: MusicDatabase, private val settings: Setting
                 .put("tracks", JSONArray().apply { allTracks.filter { !playlistsOnly || it.trackId in ids }.forEach { track ->
                     put(JSONObject().put("id", track.trackId).put("source", track.sourceId).put("external", track.externalId)
                         .put("title", track.title).put("artist", track.artist).put("album", track.album).put("duration", track.durationMs).put("fingerprint", track.fingerprint)
+                        .apply { if (track.sha256.isNotEmpty()) put("sha256", track.sha256) }
                         .apply { if (track.sourceId == M3U_SOURCE) put("playlistPath", track.mediaPath) })
                 } })
                 .put("playlists", JSONArray().apply { dao.allPlaylists().forEach { put(JSONObject().put("id", it.playlistId).put("name", it.name)) } })
@@ -59,12 +62,15 @@ class BackupManager(private val db: MusicDatabase, private val settings: Setting
         fun JSONObject.text(key: String, max: Int = 2048): String = getString(key).also { require(it.length in 1..max) { "Champ de sauvegarde invalide : $key" } }
         val tracks = rows("tracks", 100_000).map { row ->
             val source = row.text("source", 160)
+            val fingerprint = row.text("fingerprint", 160)
             Track(
                 row.text("id", 160), source, row.text("external", 160), "",
                 row.text("title"), row.text("artist"), row.text("album"),
                 row.getLong("duration").also { require(it >= 0) }, null,
-                row.text("fingerprint", 160), available = false,
+                fingerprint, available = false,
                 mediaPath = if (source == M3U_SOURCE) row.optString("playlistPath").take(4096) else "",
+                // Backups made before version 1.2 hold full SHA-256 fingerprints, as the database migration assumes.
+                sha256 = row.optString("sha256").take(160).ifEmpty { fingerprint.takeIf(FileFingerprint::isLegacy).orEmpty() },
             )
         }
         require(tracks.map { it.trackId }.distinct().size == tracks.size)
@@ -95,12 +101,16 @@ class BackupManager(private val db: MusicDatabase, private val settings: Setting
             val current = dao.allTracks()
             val byId = current.associateBy { it.trackId }
             val byHash = current.groupBy { it.fingerprint }
+            val bySha256 = current.filter { it.sha256.isNotEmpty() }.groupBy { it.sha256 }
+            fun Track.sameContent(other: Track) = TrackIdentity.sameContent(fingerprint, sha256, other.fingerprint, other.sha256)
             val mapping = mutableMapOf<String, String>()
             val claimed = mutableSetOf<String>()
             val added = mutableListOf<Track>()
             tracks.forEach { track ->
-                val exact = byId[track.trackId]?.takeIf { it.fingerprint == track.fingerprint && it.trackId !in claimed }
-                val match = exact ?: byHash[track.fingerprint]?.filter { it.trackId !in claimed }?.singleOrNull()
+                val exact = byId[track.trackId]?.takeIf { it.sameContent(track) && it.trackId !in claimed }
+                val sameHash = if (track.sha256.isEmpty()) emptyList() else bySha256[track.sha256].orEmpty()
+                val match = exact ?: (byHash[track.fingerprint].orEmpty() + sameHash).distinct()
+                    .filter { it.trackId !in claimed && it.sameContent(track) }.singleOrNull()
                 val id = match?.trackId ?: if (track.trackId !in byId && track.trackId !in claimed) track.trackId else UUID.randomUUID().toString()
                 mapping[track.trackId] = id
                 claimed += id

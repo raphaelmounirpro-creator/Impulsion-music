@@ -17,6 +17,8 @@ internal fun libraryTrack(trackId: String, sourceId: String, found: SourceTrack,
         fingerprint = found.fingerprint, scanStamp = found.scanStamp, trackNumber = found.trackNumber, discNumber = found.discNumber,
         albumArtist = found.albumArtist, year = found.year, dateAdded = found.dateAddedSeconds, mediaPath = found.mediaPath,
         genre = found.genre, coverPath = found.coverPath, coverOrigin = found.coverOrigin, tagsVersion = TAGS_VERSION,
+        // A known full hash is kept while the fingerprint shows the content did not change.
+        sha256 = found.sha256.ifEmpty { stored?.takeIf { it.fingerprint == found.fingerprint }?.sha256.orEmpty() },
     )
     val kept = stored?.takeIf { !found.tagsFresh }
     val described = if (kept == null) scanned else scanned.copy(

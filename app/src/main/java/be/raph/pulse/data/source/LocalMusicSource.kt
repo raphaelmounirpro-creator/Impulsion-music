@@ -19,8 +19,8 @@ import be.raph.pulse.core.model.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
+import android.os.ParcelFileDescriptor
 import java.io.IOException
-import java.security.MessageDigest
 
 internal sealed interface LocalDeleteResult {
     data object Deleted : LocalDeleteResult
@@ -92,7 +92,7 @@ class LocalMusicSource(private val context: Context, private val artwork: Artwor
                         old.fingerprint
                     } else {
                         validateAudio(uri)
-                        fingerprint(uri)
+                        quickFingerprint(uri)
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -142,10 +142,55 @@ class LocalMusicSource(private val context: Context, private val artwork: Artwor
                     coverPath = cover?.first,
                     coverOrigin = cover?.second.orEmpty(),
                     tagsFresh = readTags,
+                    sha256 = old?.sha256.orEmpty(),
                 )
             }
         }
-        ScanResult(result, issues, reused)
+        ScanResult(withFullHashes(result, cached, progress), issues, reused)
+    }
+
+    /**
+     * Adds the full SHA-256 where the quick fingerprint is not enough: to recognise a row created before quick
+     * fingerprints (only files of about the same duration are read), or to tell apart files that share a quick
+     * fingerprint. Computed once per file: the hash is then stored with the track. A file that cannot be read keeps
+     * its quick fingerprint alone.
+     */
+    private suspend fun withFullHashes(tracks: List<SourceTrack>, stored: List<CachedTrack>, progress: (ScanProgress) -> Unit): List<SourceTrack> {
+        val recognised = tracks.flatMapTo(HashSet()) { listOf(it.fingerprint, it.sha256) }
+        val unrecognised = stored.filter { FileFingerprint.isLegacy(it.fingerprint) && it.fingerprint !in recognised }
+        val anyDuration = unrecognised.any { it.durationMs <= 0 }
+        val durations = unrecognised.map { it.durationMs }.sorted()
+        fun nearUnrecognised(duration: Long): Boolean {
+            if (unrecognised.isEmpty()) return false
+            if (anyDuration || duration <= 0) return true
+            val index = durations.binarySearch(duration - DURATION_TOLERANCE_MS).let { if (it < 0) -it - 1 else it }
+            return index < durations.size && durations[index] <= duration + DURATION_TOLERANCE_MS
+        }
+        val sharedFingerprints = tracks.groupingBy { it.fingerprint }.eachCount().filterValues { it > 1 }.keys
+        val presentIds = tracks.mapTo(HashSet()) { it.externalId }
+        val hashedElsewhere = stored.filter { it.externalId !in presentIds && it.sha256.isNotEmpty() }.mapTo(HashSet()) { it.fingerprint }
+        val needed = tracks.indices.filter { index ->
+            val track = tracks[index]
+            track.sha256.isEmpty() &&
+                (track.fingerprint in sharedFingerprints || track.fingerprint in hashedElsewhere || nearUnrecognised(track.durationMs))
+        }
+        if (needed.isEmpty()) return tracks
+        val job = currentCoroutineContext()
+        val completed = tracks.toMutableList()
+        needed.forEachIndexed { done, index ->
+            progress(ScanProgress(done, needed.size))
+            val track = tracks[index]
+            try {
+                val hash = context.contentResolver.openInputStream(track.contentUri.toUri())?.use { FileFingerprint.full(it) { job.ensureActive() } }
+                if (hash != null) completed[index] = track.copy(sha256 = hash)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Unreadable now: the quick fingerprint alone is kept, the full hash is tried at a later scan.
+            }
+        }
+        progress(ScanProgress(needed.size, needed.size))
+        return completed
     }
 
     private class Columns(cursor: Cursor, modern: Boolean) {
@@ -229,18 +274,18 @@ class LocalMusicSource(private val context: Context, private val artwork: Artwor
         }
     }
 
-    private suspend fun fingerprint(uri: Uri): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val size = stream.read(buffer)
-                if (size < 0) break
-                digest.update(buffer, 0, size)
-            }
+    private fun quickFingerprint(uri: Uri): String =
+        context.contentResolver.openFileDescriptor(uri, "r")?.let { descriptor ->
+            val size = descriptor.statSize
+            ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { FileFingerprint.quick(it, size) }
         } ?: throw IOException("Fichier inaccessible")
-        return digest.digest().joinToString("") { "%02x".format(it) }
+
+    /** The file's fingerprint in the same form as [expected]: quick, or full SHA-256 for rows created before. */
+    private suspend fun fingerprintLike(expected: String, uri: Uri): String {
+        if (FileFingerprint.isQuick(expected)) return quickFingerprint(uri)
+        val job = currentCoroutineContext()
+        return context.contentResolver.openInputStream(uri)?.use { FileFingerprint.full(it) { job.ensureActive() } }
+            ?: throw IOException("Fichier inaccessible")
     }
 
     internal suspend fun delete(
@@ -259,7 +304,7 @@ class LocalMusicSource(private val context: Context, private val artwork: Artwor
             check(cursor.moveToFirst() && cursor.getString(0).orEmpty() == expectedPath)
             if (modern) cursor.getString(1) else null
         }
-        check(fingerprint(uri) == expectedFingerprint)
+        check(fingerprintLike(expectedFingerprint, uri) == expectedFingerprint)
         if (Build.VERSION.SDK_INT >= 30) {
             val concreteUri = ContentUris.withAppendedId(MediaStore.Audio.Media.getContentUri(checkNotNull(volume)), externalId.toLong())
             return@withContext LocalDeleteResult.NeedsConsent(MediaStore.createDeleteRequest(resolver, listOf(concreteUri)).intentSender)
@@ -284,5 +329,8 @@ class LocalMusicSource(private val context: Context, private val artwork: Artwor
 
     private companion object {
         val ALBUM_ART: Uri = "content://media/external/audio/albumart".toUri()
+
+        /** Durations Android reports for the same file may differ slightly between two indexings. */
+        const val DURATION_TOLERANCE_MS = 2_000L
     }
 }

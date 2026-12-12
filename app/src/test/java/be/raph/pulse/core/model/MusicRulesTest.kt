@@ -20,6 +20,16 @@ class MusicRulesTest {
     @Test fun identityCannotBeClaimedTwice() {
         assertNull(TrackIdentity.match(track(), listOf(IdentityCandidate("a", "7", "hash")), setOf("a")))
     }
+    @Test fun rowFromBeforeQuickFingerprintsIsRecognisedByItsFullHash() {
+        val legacy = IdentityCandidate("stable", "7", "sha-full", sha256 = "sha-full")
+        assertEquals("stable", TrackIdentity.match(track("99", hash = "q1:quick").copy(sha256 = "sha-full"), listOf(legacy), emptySet()))
+        assertNull("Without its full hash, a quick fingerprint cannot match an old row", TrackIdentity.match(track("99", hash = "q1:quick"), listOf(legacy), emptySet()))
+    }
+    @Test fun differentFullHashesSeparateEqualQuickFingerprints() {
+        val other = IdentityCandidate("other", "7", "q1:quick", sha256 = "sha-1")
+        assertNull(TrackIdentity.match(track(hash = "q1:quick").copy(sha256 = "sha-2"), listOf(other), emptySet()))
+        assertEquals("other", TrackIdentity.match(track(hash = "q1:quick"), listOf(other), emptySet()))
+    }
     @Test fun fullTrackCountsAfterThirtyActualSeconds() {
         val counter = ListeningCounter(180_000)
         counter.add(29_999); assertFalse(counter.counted)

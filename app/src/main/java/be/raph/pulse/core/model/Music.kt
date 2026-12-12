@@ -29,6 +29,8 @@ data class SourceTrack(
      * the stored values (title, artist, album, genre, cover…) are kept.
      */
     val tagsFresh: Boolean = true,
+    /** Full SHA-256 of the file when it is known (see [be.raph.pulse.data.source.FileFingerprint]), else empty. */
+    val sha256: String = "",
 )
 
 object CoverOrigin {
@@ -38,7 +40,19 @@ object CoverOrigin {
     const val MANUAL = "manual"
 }
 
-data class CachedTrack(val externalId: String, val contentUri: String, val fingerprint: String, val scanStamp: String, val tagsVersion: Int = TAGS_VERSION)
+/**
+ * A stored row of the source, given to the next scan. A blank [scanStamp] means its fingerprint may not be reused
+ * (full rescan); the row still tells the scan which identities it must be able to recognise.
+ */
+data class CachedTrack(
+    val externalId: String,
+    val contentUri: String,
+    val fingerprint: String,
+    val scanStamp: String,
+    val tagsVersion: Int = TAGS_VERSION,
+    val sha256: String = "",
+    val durationMs: Long = 0,
+)
 
 /** Raise when the tag reader changes, so the next scan reads the tags of every file again (fingerprints are kept). */
 const val TAGS_VERSION = 2
@@ -59,11 +73,20 @@ interface MusicSource {
     suspend fun resolvePlayback(externalId: String): PlaybackResource
 }
 
-data class IdentityCandidate(val trackId: String, val externalId: String, val fingerprint: String)
+data class IdentityCandidate(val trackId: String, val externalId: String, val fingerprint: String, val sha256: String = "")
 
 object TrackIdentity {
+    /**
+     * Same content: same fingerprint, or same full SHA-256 (rows created before quick fingerprints). Two files whose
+     * full hashes are both known and differ are never the same, even with the same quick fingerprint.
+     */
+    fun sameContent(fingerprint: String, sha256: String, otherFingerprint: String, otherSha256: String): Boolean {
+        if (sha256.isNotEmpty() && otherSha256.isNotEmpty()) return sha256 == otherSha256
+        return fingerprint.isNotEmpty() && fingerprint == otherFingerprint
+    }
+
     fun match(track: SourceTrack, existing: List<IdentityCandidate>, claimed: Set<String>): String? {
-        val candidates = existing.filter { it.trackId !in claimed && it.fingerprint == track.fingerprint }
+        val candidates = existing.filter { it.trackId !in claimed && sameContent(track.fingerprint, track.sha256, it.fingerprint, it.sha256) }
         return candidates.singleOrNull { it.externalId == track.externalId }?.trackId
             ?: candidates.singleOrNull()?.trackId
     }

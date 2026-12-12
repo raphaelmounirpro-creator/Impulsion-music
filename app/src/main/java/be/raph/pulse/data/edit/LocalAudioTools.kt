@@ -16,11 +16,11 @@ import be.raph.pulse.data.download.AudioFormat
 import be.raph.pulse.data.download.EngineException
 import be.raph.pulse.data.download.MediaEngine
 import be.raph.pulse.data.download.MusicFolder
+import be.raph.pulse.data.source.FileFingerprint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 import java.util.UUID
 import kotlin.math.abs
 
@@ -28,7 +28,7 @@ import kotlin.math.abs
 data class FileTags(val title: String, val artist: String, val album: String)
 
 sealed interface WriteResult {
-    /** The file now holds the new content, whose SHA-256 is [fingerprint]. */
+    /** The file now holds the new content, whose quick fingerprint ([FileFingerprint]) is [fingerprint]. */
     data class Written(val fingerprint: String) : WriteResult
     data class NeedsConsent(val sender: IntentSender) : WriteResult
     data object NeedsStoragePermission : WriteResult
@@ -168,7 +168,7 @@ class LocalAudioTools(private val context: Context, private val engine: MediaEng
         }
         guard.deleteRecursively()
         if (mediaPath.isNotBlank()) MediaScannerConnection.scanFile(context, arrayOf(mediaPath), null, null)
-        WriteResult.Written(sha256(edited))
+        WriteResult.Written(FileFingerprint.quick(edited))
     }
 
     /**
@@ -251,19 +251,6 @@ class LocalAudioTools(private val context: Context, private val engine: MediaEng
             if (be.raph.pulse.BuildConfig.DEBUG) android.util.Log.w("LocalAudioTools", log.takeLast(1500))
             throw EngineException("FFmpeg n’a pas pu traiter ce fichier." + log.lines().lastOrNull(String::isNotBlank)?.let { " ($it)" }.orEmpty().take(160))
         }
-    }
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private companion object {

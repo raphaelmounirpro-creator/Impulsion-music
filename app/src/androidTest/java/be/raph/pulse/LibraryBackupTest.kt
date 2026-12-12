@@ -64,6 +64,45 @@ class LibraryBackupTest {
         }
         context.deleteDatabase(name)
     }
+    @Test fun migrationToVersionSixKeepsFullHashesForRecognition() {
+        val name="migration-pulse-6.db"
+        val columns="trackId, sourceId, externalId, contentUri, title, artist, album, durationMs, artworkUri, fingerprint, available"
+        migration.createDatabase(name,5).apply {
+            execSQL("INSERT INTO Track($columns) VALUES('ancien','test','1','content://test/1','École','Cœur','Été',60000,NULL,'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',1)")
+            execSQL("INSERT INTO Track($columns) VALUES('vide','test','2','content://test/2','B','B','B',60000,NULL,'',1)")
+            execSQL("INSERT INTO Favorite VALUES('ancien')")
+            close()
+        }
+        migration.runMigrationsAndValidate(name,6,true,MIGRATION_5_6).apply {
+            query("SELECT trackId, fingerprint, sha256 FROM Track ORDER BY trackId").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("ancien",it.getString(0))
+                assertEquals("Fingerprints are not rewritten by the migration","ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",it.getString(1))
+                assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",it.getString(2))
+                assertTrue(it.moveToNext())
+                assertEquals("",it.getString(2))
+            }
+            query("SELECT COUNT(*) FROM Favorite").use { assertTrue(it.moveToFirst()); assertEquals(1,it.getInt(0)) }
+            close()
+        }
+        context.deleteDatabase(name)
+    }
+    @Test fun backupFromBeforeQuickFingerprintsFindsTheConvertedTrack() = runBlocking {
+        val db=Room.inMemoryDatabaseBuilder(context,MusicDatabase::class.java).build()
+        val legacy="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        try {
+            db.musicDao().upsertSource(MusicSourceEntity("local","Musique"))
+            db.musicDao().upsertTracks(listOf(Track("ici","local","5","content://x/5","Titre","Artiste","Album",60_000,null,"q1:quick",sha256=legacy)))
+            val backup=JSONObject().put("format","PulseMusic").put("version",1).put("playlistsOnly",false)
+                .put("tracks",org.json.JSONArray().put(JSONObject().put("id","autre-appareil").put("source","local").put("external","12")
+                    .put("title","Titre").put("artist","Artiste").put("album","Album").put("duration",60_000).put("fingerprint",legacy)))
+                .put("playlists",org.json.JSONArray()).put("entries",org.json.JSONArray())
+                .put("favorites",org.json.JSONArray().put("autre-appareil")).put("events",org.json.JSONArray())
+            BackupManager(db,SettingsStore(context)).restore(ByteArrayInputStream(backup.toString().toByteArray()))
+            assertEquals(listOf("ici"),db.musicDao().allTracks().map { it.trackId })
+            assertTrue(db.musicDao().isFavorite("ici"))
+        } finally { db.close() }
+    }
     @Test fun fullMigrationChainOpensWithRoom() = runBlocking {
         val name="migration-pulse-chain.db"
         migration.createDatabase(name,1).apply {
