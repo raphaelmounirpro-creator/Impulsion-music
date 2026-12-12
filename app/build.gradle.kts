@@ -79,6 +79,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.3")
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
+    // Already shipped by the library; declared to update yt-dlp's version key after a verified update (EngineUpdater).
+    implementation("io.github.junkfood02.youtubedl-android:common:0.18.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

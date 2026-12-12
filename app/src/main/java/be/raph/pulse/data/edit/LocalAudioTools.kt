@@ -247,7 +247,8 @@ class LocalAudioTools(private val context: Context, private val engine: MediaEng
             .start()
         val log = process.inputStream.bufferedReader().readText()
         if (process.waitFor() != 0) {
-            android.util.Log.w("LocalAudioTools", log.takeLast(1500))
+            // FFmpeg's output holds file paths: kept out of logcat in published builds.
+            if (be.raph.pulse.BuildConfig.DEBUG) android.util.Log.w("LocalAudioTools", log.takeLast(1500))
             throw EngineException("FFmpeg n’a pas pu traiter ce fichier." + log.lines().lastOrNull(String::isNotBlank)?.let { " ($it)" }.orEmpty().take(160))
         }
     }

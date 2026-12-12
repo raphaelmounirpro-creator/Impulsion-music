@@ -32,7 +32,8 @@ sealed interface ImportLink {
 private val deezerPattern = Regex("""https?://(?:www\.)?deezer\.com/(?:[a-z]{2}(?:-[a-z]{2})?/)?(track|album|playlist)/(\d+)""", RegexOption.IGNORE_CASE)
 private val spotifyPattern = Regex("""https?://open\.spotify\.com/(?:intl-[a-z-]+/)?(?:embed/)?(track|album|playlist)/([A-Za-z0-9]+)""", RegexOption.IGNORE_CASE)
 private val shortPattern = Regex("""https?://(?:link\.deezer\.com|deezer\.page\.link|spotify\.link|spoti\.fi)/\S+""", RegexOption.IGNORE_CASE)
-private val urlPattern = Regex("""https?://\S+""")
+/** Only HTTPS links are accepted: downloads never travel unencrypted. */
+private val urlPattern = Regex("""https://\S+""", RegexOption.IGNORE_CASE)
 
 /** Finds the first link in shared text ("Écoute ça : https://…") and classifies it. */
 fun parseImportLink(text: String): ImportLink? {

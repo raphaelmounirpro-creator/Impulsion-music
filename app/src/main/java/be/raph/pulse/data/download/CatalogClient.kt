@@ -6,8 +6,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.coroutines.coroutineContext
 
 /**
@@ -104,25 +102,18 @@ class CatalogClient(private val userAgent: String) {
 
     private suspend fun json(url: String) = JSONObject(get(url).second)
 
-    /** Returns the final URL (after redirects) and the body. */
+    /** Returns the final URL (after redirects) and the body, which may not exceed [MAX_BODY]. */
     private suspend fun get(url: String): Pair<String, String> {
         coroutineContext.ensureActive()
-        val connection = URL(url).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 20_000
-            connection.instanceFollowRedirects = true
-            connection.setRequestProperty("User-Agent", userAgent)
-            connection.setRequestProperty("Accept-Language", "fr,en;q=0.8")
-            val code = connection.responseCode
-            if (code !in 200..299) throw IOException("Réponse $code de ${connection.url.host}")
-            return connection.url.toString() to connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
-        }
+        val answer = httpsGet(url, userAgent, MAX_BODY)
+        return answer.finalUrl to String(answer.body, Charsets.UTF_8)
     }
 
-    private companion object { const val DEEZER_LIMIT = 2000 }
+    private companion object {
+        const val DEEZER_LIMIT = 2000
+        /** A Spotify embed page weighs a few hundred kilobytes; Deezer pages much less. */
+        const val MAX_BODY = 8 * 1024 * 1024
+    }
 }
 
 internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }

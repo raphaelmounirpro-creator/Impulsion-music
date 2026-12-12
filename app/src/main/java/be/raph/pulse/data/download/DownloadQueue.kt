@@ -87,7 +87,7 @@ class DownloadQueue(
             _jobs.map { list -> list.filter { it.unfinishedWork }.map { it.copy(state = JobState.Interrupted) } }
                 .distinctUntilChanged()
                 .collect { pending ->
-                    runCatching { if (pending.isEmpty()) queueFile.delete() else queueFile.writeText(encodeJobs(pending)) }
+                    runCatching { if (pending.isEmpty()) queueFile.delete() else queueFile.writeTextAtomically(encodeJobs(pending)) }
                         .onFailure { diagnostics.record("File de téléchargement", it) }
                 }
         }
@@ -139,7 +139,7 @@ class DownloadQueue(
         try {
             val sources = if (job.item.url != null) listOf(job.item.url) else {
                 set(job.id) { JobState.Searching }
-                engine.findSources(job.item).take(MAX_SOURCES).map { it.url }
+                engine.findSources(job.item, job.id).take(MAX_SOURCES).map { it.url }
             }
             if (sources.isEmpty()) throw EngineException("Aucune source fiable trouvée (titre, artiste et durée).")
             var lastError: Exception? = null

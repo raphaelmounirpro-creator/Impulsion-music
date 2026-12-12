@@ -3,8 +3,10 @@ package be.raph.pulse.data.download
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.View
+import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.webkit.WebStorage
 import android.webkit.WebViewClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -63,7 +65,11 @@ class SpotifyWebReader(private val context: Context) {
             withTimeoutOrNull(TOTAL_TIMEOUT_MS) { collect(view, onProgress) }
         } finally {
             view.stopLoading()
+            // Cookies, page storage and cache left by the Spotify player are not kept (this is the app's only WebView).
+            view.clearCache(true)
             view.destroy()
+            CookieManager.getInstance().apply { removeAllCookies(null); flush() }
+            WebStorage.getInstance().deleteAllData()
         }
     }
 
@@ -78,7 +84,7 @@ class SpotifyWebReader(private val context: Context) {
             if (snapshot == null) {
                 if (++waited * POLL_MS > LOAD_TIMEOUT_MS) {
                     val page = evaluateText(view, "document.title + ' | ' + location.host + ' | ' + (document.body ? document.body.innerText.slice(0, 200) : '')")
-                    android.util.Log.w("SpotifyWebReader", "Liste absente : ${page.orEmpty().take(300)}")
+                    if (be.raph.pulse.BuildConfig.DEBUG) android.util.Log.w("SpotifyWebReader", "Liste absente : ${page.orEmpty().take(300)}")
                     throw java.io.IOException("Liste Spotify absente de la page")
                 }
                 continue

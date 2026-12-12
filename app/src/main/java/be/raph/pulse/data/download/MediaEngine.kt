@@ -1,7 +1,7 @@
 package be.raph.pulse.data.download
 
 import android.content.Context
-import androidx.core.content.edit
+import be.raph.pulse.BuildConfig
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
@@ -21,7 +21,6 @@ enum class AudioFormat(val label: String, val extension: String, val embedsCover
     FLAC("FLAC", "flac", false),
 }
 
-private const val DAY_MS = 24 * 60 * 60 * 1000L
 
 class EngineException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
@@ -30,8 +29,11 @@ class MediaEngine(private val context: Context) {
     private val initLock = Mutex()
     @Volatile private var ready = false
 
-    suspend fun ensureReady() = initLock.withLock {
-        if (ready) return@withLock
+    suspend fun ensureReady() = initLock.withLock { initLocked() }
+
+    /** Must be called with [initLock] held. */
+    private suspend fun initLocked() {
+        if (ready) return
         withContext(Dispatchers.IO) {
             try {
                 YoutubeDL.getInstance().init(context)
@@ -43,35 +45,15 @@ class MediaEngine(private val context: Context) {
         ready = true
     }
 
-    /**
-     * Sites change often: an embedded yt-dlp older than a day is refreshed (failure is not fatal). Called only when the
-     * user analyzes a link or searches a source, never when a screen merely opens.
-     */
-    private suspend fun updateIfStale() = withContext(Dispatchers.IO) {
-        val prefs = context.getSharedPreferences("engine", Context.MODE_PRIVATE)
-        if (System.currentTimeMillis() - prefs.getLong("checked", 0) < DAY_MS) return@withContext
-        try {
-            YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel._STABLE)
-            prefs.edit { putLong("checked", System.currentTimeMillis()) }
-        } catch (offline: YoutubeDLException) {
-            android.util.Log.w("MediaEngine", "Mise à jour automatique impossible", offline)
-        }
-    }
-
     suspend fun version(): String = runCatching { ensureReady(); YoutubeDL.getInstance().version(context) }.getOrNull() ?: "intégré"
 
-    /** Downloads the latest stable yt-dlp: sites change often and an old extractor stops working. */
-    suspend fun update(): String = withContext(Dispatchers.IO) {
-        ensureReady()
-        context.getSharedPreferences("engine", Context.MODE_PRIVATE).edit { putLong("checked", System.currentTimeMillis()) }
-        try {
-            when (YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel._STABLE)) {
-                YoutubeDL.UpdateStatus.DONE -> "Moteur mis à jour : ${YoutubeDL.getInstance().version(context)}"
-                else -> "Le moteur est déjà à jour (${YoutubeDL.getInstance().version(context)})."
-            }
-        } catch (failure: YoutubeDLException) {
-            throw EngineException("Mise à jour impossible. Vérifiez la connexion.", failure)
-        }
+    /**
+     * Downloads the latest stable yt-dlp, only when the user asks: sites change often and an old extractor stops
+     * working. The file is installed only if its SHA-256 matches the release's SHA2-256SUMS (see [EngineUpdater]).
+     */
+    suspend fun update(): String = initLock.withLock {
+        initLocked()
+        withContext(Dispatchers.IO) { EngineUpdater(context).update() }
     }
 
     /** Lists a page: one item for a video or track, every entry for a playlist or channel. */
@@ -84,7 +66,7 @@ class MediaEngine(private val context: Context) {
         if (entries == null) ImportSource(root.optString("title"), listOf(mediaItem(root, url)))
         else ImportSource(root.optString("title"), entries.mapNotNull { entry ->
             val link = entry.optString("webpage_url").ifBlank { entry.optString("url") }
-            if (!link.startsWith("http")) null else mediaItem(entry, link)
+            if (!link.startsWith("https://")) null else mediaItem(entry, link)
         })
     }
 
@@ -97,10 +79,10 @@ class MediaEngine(private val context: Context) {
         url = url,
     )
 
-    /** Search results for a catalog entry, best first. */
-    suspend fun findSources(item: ImportItem): List<SourceCandidate> = withContext(Dispatchers.IO) {
+    /** Search results for a catalog entry, best first. [processId] lets [cancel] stop the search. */
+    suspend fun findSources(item: ImportItem, processId: String): List<SourceCandidate> = withContext(Dispatchers.IO) {
         val query = "${item.artist.substringBefore(",")} ${item.title}".trim()
-        val root = dumpJson(YoutubeDLRequest("ytsearch12:$query").apply { addOption("--flat-playlist") })
+        val root = dumpJson(YoutubeDLRequest("ytsearch12:$query").apply { addOption("--flat-playlist") }, processId)
         val candidates = root.optJSONArray("entries")?.objects().orEmpty().mapNotNull { entry ->
             val id = entry.optString("id").ifBlank { return@mapNotNull null }
             SourceCandidate(
@@ -149,13 +131,13 @@ class MediaEngine(private val context: Context) {
 
     fun cancel(processId: String) { YoutubeDL.getInstance().destroyProcessById(processId) }
 
-    private suspend fun dumpJson(request: YoutubeDLRequest): JSONObject {
+    private suspend fun dumpJson(request: YoutubeDLRequest, processId: String? = null): JSONObject {
         ensureReady()
-        updateIfStale()
+        // No silent update: new code is downloaded only through update(), when the user asks.
         request.addOption("-J")
         request.addOption("--no-warnings")
         return try {
-            JSONObject(YoutubeDL.getInstance().execute(request).out)
+            JSONObject(YoutubeDL.getInstance().execute(request, processId).out)
         } catch (failure: YoutubeDLException) {
             throw EngineException(readableError(failure.message), failure)
         } catch (failure: org.json.JSONException) {
@@ -165,7 +147,8 @@ class MediaEngine(private val context: Context) {
 }
 
 internal fun readableError(raw: String?): String {
-    android.util.Log.w("MediaEngine", raw.orEmpty().takeLast(1500))
+    // Raw output may hold links and paths: kept out of logcat in published builds.
+    if (BuildConfig.DEBUG) android.util.Log.w("MediaEngine", raw.orEmpty().takeLast(1500))
     val line = raw.orEmpty().lines().lastOrNull { it.startsWith("ERROR:") }?.removePrefix("ERROR:")?.trim()
     return when {
         line == null -> "Le téléchargement a échoué."

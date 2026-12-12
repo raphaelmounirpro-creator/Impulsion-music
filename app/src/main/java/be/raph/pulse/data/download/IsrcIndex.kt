@@ -18,11 +18,7 @@ class IsrcIndex(private val file: File) {
     fun record(isrc: String, fileName: String) {
         val code = isrc.trim().uppercase()
         if (!ISRC.matches(code) || fileName.isBlank()) return
-        val updated = JSONObject(all()).put(code, fileName)
-        file.parentFile?.mkdirs()
-        val temporary = File(file.path + ".tmp")
-        temporary.writeText(updated.toString())
-        if (!temporary.renameTo(file)) { file.delete(); temporary.renameTo(file) }
+        file.writeTextAtomically(JSONObject(all()).put(code, fileName).toString())
     }
 
     private companion object { val ISRC = Regex("[A-Z]{2}[A-Z0-9]{3}\\d{7}") }

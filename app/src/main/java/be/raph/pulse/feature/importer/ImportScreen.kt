@@ -57,7 +57,8 @@ fun ImportScreen(model: ImportViewModel, library: List<Track>, snackbar: Snackba
     val scope = rememberCoroutineScope()
 
     val shared by model.sharedLink.collectAsStateWithLifecycle()
-    LaunchedEffect(shared) { if (model.takeSharedLink()) model.analyze(library) }
+    // A shared link only fills the field: nothing goes out until the user presses "Analyser".
+    LaunchedEffect(shared) { model.takeSharedLink() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); model.message.value = null } }
 
     // Android 8–9 needs the storage permission to write in Music; Android 13+ asks before showing notifications.

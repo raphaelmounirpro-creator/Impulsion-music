@@ -11,6 +11,8 @@ class CatalogTest {
         assertEquals(ImportLink.Short("https://link.deezer.com/s/30abc"), parseImportLink("https://link.deezer.com/s/30abc"))
         assertEquals(ImportLink.Media("https://youtu.be/dQw4w9WgXcQ"), parseImportLink("https://youtu.be/dQw4w9WgXcQ."))
         assertNull(parseImportLink("pas de lien"))
+        // Unencrypted links are not accepted.
+        assertNull(parseImportLink("http://youtu.be/dQw4w9WgXcQ"))
     }
 
     @Test fun prefersMatchingDurationAndOfficialSource() {
