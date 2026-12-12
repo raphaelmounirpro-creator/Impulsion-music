@@ -1,6 +1,10 @@
 # Journal des versions
 
 
+## Non publié
+
+- Le moteur de téléchargement (yt-dlp, Python, FFmpeg) ne démarre plus à chaque lancement de l’application : afficher sa version lit seulement la préférence enregistrée. Il démarre à la première analyse, au premier téléchargement, à la première modification de fichier ou à une mise à jour.
+
 ## 1.2.0 — 12 décembre 2026
 
 - APK publiés en variante release : non débogables, réduits par R8 (55 Mo au lieu de 68 pour arm64), signés avec la même clé que la 1.0 et la 1.1, donc installables par-dessus sans perte de données.

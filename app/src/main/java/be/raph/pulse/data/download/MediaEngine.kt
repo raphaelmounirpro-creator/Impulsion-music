@@ -29,6 +29,9 @@ class MediaEngine(private val context: Context) {
     private val initLock = Mutex()
     @Volatile private var ready = false
 
+    /** True once yt-dlp and FFmpeg were unpacked and started in this process. */
+    internal val started get() = ready
+
     suspend fun ensureReady() = initLock.withLock { initLocked() }
 
     /** Must be called with [initLock] held. */
@@ -45,7 +48,13 @@ class MediaEngine(private val context: Context) {
         ready = true
     }
 
-    suspend fun version(): String = runCatching { ensureReady(); YoutubeDL.getInstance().version(context) }.getOrNull() ?: "intégré"
+    /**
+     * Version recorded by the last verified update, or "intégré" for the copy shipped in the APK. Read from the
+     * preferences only: showing it does not start the engine (unpacking Python and FFmpeg), which waits for a real use.
+     */
+    suspend fun version(): String = withContext(Dispatchers.IO) {
+        runCatching { YoutubeDL.getInstance().version(context) }.getOrNull() ?: "intégré"
+    }
 
     /**
      * Downloads the latest stable yt-dlp, only when the user asks: sites change often and an old extractor stops

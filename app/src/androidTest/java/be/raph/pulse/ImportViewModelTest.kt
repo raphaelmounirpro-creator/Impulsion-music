@@ -27,6 +27,14 @@ class ImportViewModelTest {
     private fun listFile(text: String): Uri =
         Uri.fromFile(File.createTempFile("links", ".txt", app.cacheDir).apply { writeText(text); deleteOnExit() })
 
+    @Test fun showingTheEngineVersionDoesNotStartTheEngine() = runBlocking {
+        val engine = be.raph.pulse.data.download.MediaEngine(app)
+        assertTrue(engine.version().isNotBlank())
+        assertFalse("Opening the app must not unpack yt-dlp, Python and FFmpeg", engine.started)
+        engine.ensureReady()
+        assertTrue(engine.started)
+    }
+
     @Test fun sharedLinkOnlyFillsTheField() {
         val model = model()
         app.sharedLink.value = "https://youtu.be/dQw4w9WgXcQ"
