@@ -38,7 +38,10 @@ android {
         isMinifyEnabled = true
         isShrinkResources = true
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-        signingConfig = signingConfigs.findByName("production")
+        // Published APKs: signed with the key of v1.0/v1.1 so they install over them without data loss, but not
+        // debuggable and shrunk by R8. The production key is used only when PULSE_RELEASE_* is set on purpose: its
+        // APKs cannot update the ones already installed (see docs/PRODUCTION.md).
+        signingConfig = signingConfigs.findByName("production") ?: signingConfigs.getByName("debug")
     }
     // One APK per architecture: yt-dlp/Python/FFmpeg binaries are large. arm64 = recent phones, armeabi-v7a = old phones, x86_64 = emulators.
     splits { abi { isEnable = true; reset(); include("arm64-v8a", "armeabi-v7a", "x86_64"); isUniversalApk = false } }
@@ -46,11 +49,6 @@ android {
     packaging { jniLibs.useLegacyPackaging = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     sourceSets["androidTest"].assets.srcDir("schemas")
-}
-if (gradle.startParameter.taskNames.any { it.contains("assembleRelease", true) || it.contains("bundleRelease", true) }) {
-    require(!System.getenv("PULSE_RELEASE_KEYSTORE").isNullOrBlank() && !System.getenv("PULSE_RELEASE_STORE_PASSWORD").isNullOrBlank()) {
-        "Signature de production absente : utiliser scripts/build-release.ps1 ou les variables PULSE_RELEASE_* décrites dans docs/PRODUCTION.md."
-    }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 tasks.register("dependencyInventory") {
