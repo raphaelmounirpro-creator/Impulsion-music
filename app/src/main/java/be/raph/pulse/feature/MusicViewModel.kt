@@ -19,6 +19,7 @@ import be.raph.pulse.data.database.folder
 import be.raph.pulse.data.database.isExcludedBy
 import be.raph.pulse.data.source.LocalDeleteResult
 import be.raph.pulse.feature.library.LibraryIndex
+import be.raph.pulse.data.metadata.MetadataWorker
 import be.raph.pulse.playback.PlayerController
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -173,7 +174,11 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
         }
         try {
             val report = if (onlyIfChanged) repository.refreshIfChanged(progress) else repository.refresh(full, progress)
-            if (report != null) scanReport.value = report
+            if (report != null) {
+                scanReport.value = report
+                // Explicit setting only: new incomplete titles are looked up online after the scan (MusicBrainz).
+                if (app.settings.autoLookup.first()) MetadataWorker.enqueue(app, wholeLibrary = false, wifiOnly = app.settings.wifiOnly.first(), replace = false)
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (denied: SecurityException) {

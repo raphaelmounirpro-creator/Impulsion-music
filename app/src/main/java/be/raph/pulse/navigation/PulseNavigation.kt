@@ -29,6 +29,8 @@ import be.raph.pulse.feature.common.LibraryAccess
 import be.raph.pulse.feature.edit.AudioEditViewModel
 import be.raph.pulse.feature.edit.ConvertDialog
 import be.raph.pulse.feature.edit.EditTagsDialog
+import be.raph.pulse.feature.metadata.CoverDialog
+import be.raph.pulse.feature.metadata.MetadataEditDialog
 import be.raph.pulse.feature.home.HomeScreen
 import be.raph.pulse.feature.importer.ImportScreen
 import be.raph.pulse.feature.importer.ImportViewModel
@@ -204,6 +206,8 @@ private fun TrackActions(track: Track, model: MusicViewModel, access: LibraryAcc
                 }
                 TextButton(onClick = { step = "playlist" }) { Text("Ajouter à une playlist") }
                 TextButton(onClick = { step = "mood" }) { Text("Classer dans un mix d’humeur") }
+                TextButton(onClick = { step = "info" }) { Text("Modifier les informations affichées") }
+                TextButton(onClick = { step = "cover" }) { Text("Changer la pochette") }
                 if (editor.canEdit(track)) {
                     val playing = track.trackId == playingId
                     TextButton(onClick = { step = "edit" }, enabled = access.allowed && !playing) {
@@ -219,6 +223,8 @@ private fun TrackActions(track: Track, model: MusicViewModel, access: LibraryAcc
             }
         }
         "edit" -> EditTagsDialog(track, editor, notify, close)
+        "info" -> MetadataEditDialog(track, viewModel(), notify, close)
+        "cover" -> CoverDialog(track, viewModel(), notify, close)
         "convert" -> ConvertDialog(track, editor, notify, close)
         "playlist" -> PlaylistPicker(track, model, close)
         "mood" -> MoodPicker(track, model, close)

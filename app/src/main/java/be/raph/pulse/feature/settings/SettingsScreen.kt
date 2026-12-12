@@ -22,10 +22,13 @@ import be.raph.pulse.feature.MusicViewModel
 import be.raph.pulse.feature.common.LibraryAccess
 import be.raph.pulse.feature.common.PermissionPanel
 import be.raph.pulse.feature.common.ScanProgressIndicator
+import be.raph.pulse.feature.metadata.MetadataSettings
+import be.raph.pulse.feature.metadata.MetadataViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(music: MusicViewModel, model: SettingsViewModel, access: LibraryAccess, openEqualizer: () -> Unit) {
+fun SettingsScreen(music: MusicViewModel, model: SettingsViewModel, access: LibraryAccess, metadata: MetadataViewModel = viewModel(), openEqualizer: () -> Unit) {
     val restore by model.restoreQueue.collectAsStateWithLifecycle()
     val busy by model.backupBusy.collectAsStateWithLifecycle()
     val diagnosticLines by model.diagnosticLines.collectAsStateWithLifecycle()
@@ -93,6 +96,7 @@ fun SettingsScreen(music: MusicViewModel, model: SettingsViewModel, access: Libr
                 }
             }
         }
+        item { Section("Métadonnées musicales") { MetadataSettings(metadata) { music.notice.value = it } } }
         item {
             Section("Diagnostic") {
                 Text(
