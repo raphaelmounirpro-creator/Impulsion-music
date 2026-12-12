@@ -1,19 +1,21 @@
 # Dépendances et gratuité
 
-Vérification initiale : 8 novembre 2026. Versions stables épinglées pour une chaîne cohérente, sans chercher à utiliser systématiquement la version la plus récente. Aucun SDK publicitaire, analytics, API à crédits ou service cloud. Les téléchargements Maven concernent la compilation, pas le fonctionnement de l'APK.
+Vérification initiale : 8 novembre 2026 ; mise à jour par lots le 12 décembre 2026 (dernières versions compatibles avec AGP 8.11 et compileSdk 36 : Compose BOM 2026.08+ exige AGP 9.1 et compileSdk 37). Versions stables épinglées pour une chaîne cohérente, sans chercher à utiliser systématiquement la version la plus récente. Aucun SDK publicitaire, analytics, API à crédits ou service cloud. Les téléchargements Maven concernent la compilation, pas le fonctionnement de l'APK.
 
 | Famille | Versions retenues | Licence déclarée |
 | --- | --- | --- |
 | Android Gradle Plugin / Gradle | 8.11.1 / 8.13 | Apache-2.0 |
 | Kotlin et plugin Compose | 2.2.20 | Apache-2.0 |
 | KSP | 2.2.20-2.0.3 | Apache-2.0 |
-| Compose BOM / Material 3 / icônes | 2025.08.01 | Apache-2.0 |
-| Activity Compose | 1.10.1 | Apache-2.0 |
-| Lifecycle / Navigation Compose | 2.9.3 | Apache-2.0 |
-| Room et compilateur | 2.7.2 | Apache-2.0 |
-| DataStore Preferences | 1.1.7 | Apache-2.0 |
-| Coroutines Android | 1.10.2 | Apache-2.0 |
-| Media3 ExoPlayer / Session | 1.8.0 | Apache-2.0 |
+| Compose BOM / Material 3 / icônes | 2026.06.01 | Apache-2.0 |
+| Activity Compose | 1.12.4 | Apache-2.0 |
+| Lifecycle / Navigation Compose | 2.10.0 / 2.9.8 | Apache-2.0 |
+| Room et compilateur | 2.8.5 | Apache-2.0 |
+| DataStore Preferences | 1.3.0 (inclut protobuf, BSD-3-Clause) | Apache-2.0 |
+| Coroutines Android | 1.11.0 | Apache-2.0 |
+| Media3 ExoPlayer / Session | 1.11.1 | Apache-2.0 |
+| WorkManager | 2.12.0 | Apache-2.0 |
+| kotlinx-serialization (contrainte, via Navigation et room-testing) | 1.8.1 | Apache-2.0 |
 | JUnit (tests) | 4.13.2 | EPL-1.0 |
 | AndroidX Test | Runner 1.7.0 / JUnit extension 1.3.0 | Apache-2.0 |
 

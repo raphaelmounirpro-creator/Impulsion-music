@@ -9,8 +9,10 @@ foreach ($coordinate in Get-Content -LiteralPath $inventory) {
     $names = ''
     $urls = ''
     for ($depth = 0; $depth -lt 6; $depth++) {
-        $directory = Join-Path $projectRoot ('.tools\gradle-home\caches\modules-2\files-2.1\' + ($parts -join '\'))
-        $pom = Get-ChildItem -LiteralPath $directory -Recurse -Filter '*.pom' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $relative = 'caches\modules-2\files-2.1\' + ($parts -join '\')
+        # Project Gradle home first, then the user's default one (builds without GRADLE_USER_HOME).
+        $pom = @((Join-Path $projectRoot ".tools\gradle-home\$relative"), (Join-Path $env:USERPROFILE ".gradle\$relative")) |
+            ForEach-Object { Get-ChildItem -LiteralPath $_ -Recurse -Filter '*.pom' -ErrorAction SilentlyContinue } | Select-Object -First 1
         if (-not $pom) { break }
         [xml]$xml = [IO.File]::ReadAllText(('\\?\' + $pom.FullName), [Text.Encoding]::UTF8)
         $licenses = $xml.SelectNodes("//*[local-name()='licenses']/*[local-name()='license']")
