@@ -16,13 +16,13 @@ Android 8.0 ou plus récent.
 
 1. Depuis votre téléphone, téléchargez l’APK qui correspond à votre appareil :
 
-### [⬇️ Télécharger pour téléphone (arm64-v8a, 47 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.0.0/Impulsion-Music-1.0.0-arm64-v8a-debug.apk)
+### [⬇️ Télécharger pour téléphone (arm64-v8a, 68 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.1/Impulsion-Music-1.1.0-arm64-v8a-debug.apk)
 
    Convient à presque tous les téléphones sortis depuis 2017. **En cas de doute, prenez celui-ci.**
 
    Autres versions, seulement si celle du dessus ne s’installe pas :
-   - [⬇️ Ancien téléphone 32 bits (armeabi-v7a, 45 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.0.0/Impulsion-Music-1.0.0-armeabi-v7a-debug.apk)
-   - [⬇️ Émulateur PC : BlueStacks, Android Studio (x86_64, 49 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.0.0/Impulsion-Music-1.0.0-x86_64-debug.apk)
+   - [⬇️ Ancien téléphone 32 bits (armeabi-v7a, 61 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.1/Impulsion-Music-1.1.0-armeabi-v7a-debug.apk)
+   - [⬇️ Émulateur PC : BlueStacks, Android Studio (x86_64, 71 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.1/Impulsion-Music-1.1.0-x86_64-debug.apk)
 
    Toutes les versions : page [Releases](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases).
 2. Ouvrez le fichier téléchargé. Android demande d’autoriser l’installation depuis votre navigateur ou votre gestionnaire de fichiers : acceptez pour cette application uniquement.
