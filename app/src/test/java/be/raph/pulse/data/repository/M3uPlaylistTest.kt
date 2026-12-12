@@ -47,7 +47,8 @@ class M3uPlaylistTest {
         val copy = track("2", "/phone/Music/Live Archives/Été.wav").copy(fingerprint = original.fingerprint)
         val other = track("3", "/phone/Music/Live Archives/Autre.wav")
         val index = LibraryIndex.build(listOf(original, copy, other), setOf("/phone/Music/Live"))
-        assertEquals(listOf(other), index.available)
-        assertEquals(original.trackId, index.duplicates[copy.trackId])
+        assertEquals(setOf(copy, other), index.available.toSet())
+        assertTrue(index.duplicates.isEmpty())
+        assertEquals(original.trackId, index.canonicalIds[copy.trackId])
     }
 }

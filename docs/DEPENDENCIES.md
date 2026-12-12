@@ -38,4 +38,6 @@ Vérification : 10 novembre 2026. Ces outils ne sont pas embarqués dans l’app
 
 Sur un dépôt privé, les workflows consomment le quota gratuit de minutes GitHub Actions ; le workflow émulateur n’est donc lancé qu’à la demande. La version 0.3.0 n’ajoute aucune dépendance d’exécution : l’inventaire `runtime-dependencies.txt` est inchangé.
 
-Les 92 artefacts runtime résolus et leurs licences POM, héritées du parent Maven si nécessaire, figurent dans `RUNTIME_LICENSES.md`. Elles sont Apache-2.0, sauf le protobuf embarqué par DataStore, sous BSD-3-Clause. Les textes Apache et protobuf ainsi que l'inventaire sont inclus dans les assets de l'APK, sous `licenses/`. Les notices doivent être conservées lors de la distribution. Le code propre à Pulse Music est sous licence MIT. Les dépendances conservent leurs licences respectives.
+Les 130 coordonnées Maven du debug incluent le wrapper FFmpeg et le manifeste de test Compose. Voir [les licences Maven](RUNTIME_LICENSES.md) et [la provenance des binaires natifs](../app/src/main/assets/licenses/FFmpeg-Impulsion.md). Le code de Pulse Music reste sous MIT. L’APK combiné relève de la GPL-3.0.
+
+La première compilation de la 1.3.0 demande `curl` et `tar` avec prise en charge de XZ. Gradle vérifie les deux archives avant extraction et les conserve dans son cache pour les compilations hors ligne. Cette étape ne s’exécute jamais sur le téléphone.

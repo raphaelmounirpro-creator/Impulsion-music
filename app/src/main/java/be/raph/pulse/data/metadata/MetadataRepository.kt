@@ -107,7 +107,7 @@ class MetadataRepository(private val db: MusicDatabase, private val artwork: Art
         apply(lookup.trackId, proposal)
         val track = dao.track(lookup.trackId)
         if (covers && track != null && track.coverPath == null) {
-            try { fetchCover(lookup.trackId, proposal) } catch (_: RemoteServiceException) { }
+            try { fetchCover(lookup.trackId, proposal) } catch (_: java.io.IOException) { /* Retry missing cover later. */ }
         }
         metadata.saveLookup(lookup.copy(status = MetadataLookup.IDENTIFIED, proposalJson = null))
     }

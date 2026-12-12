@@ -31,7 +31,7 @@ fun estimateBytes(items: List<ImportItem>, format: AudioFormat): Long =
     items.sumOf { (if (it.durationMs > 0) it.durationMs else 240_000L) * estimatedKbps(format) / 8 }
 
 /** A library file seen by the importer: its name, length and descriptive tags. */
-data class LibraryFile(val title: String, val artist: String, val durationMs: Long, val path: String)
+data class LibraryFile(val title: String, val artist: String, val durationMs: Long, val path: String, val fingerprint: String = "")
 
 enum class Presence { NONE, SAME_SONG, SAME_ISRC }
 
@@ -39,10 +39,23 @@ enum class Presence { NONE, SAME_SONG, SAME_ISRC }
  * Whether [item] is already on the phone. An ISRC recorded for a file Impulsion downloaded wins when that file is
  * still present and lasts as long (±2 s); otherwise title and artist must match.
  */
-fun presence(item: ImportItem, library: List<LibraryFile>, isrcFiles: Map<String, String>): Presence {
-    val known = item.isrc.takeIf(String::isNotBlank)?.let { isrcFiles[it.uppercase()] }
-    if (known != null && library.any { file ->
-            file.path.substringAfterLast('/') == known && (item.durationMs <= 0 || file.durationMs <= 0 || abs(file.durationMs - item.durationMs) <= 2_000)
-        }) return Presence.SAME_ISRC
-    return if (library.any { sameSong(item.title, item.artist, it.title, it.artist) }) Presence.SAME_SONG else Presence.NONE
+class PresenceIndex(library: List<LibraryFile>, private val isrcFiles: Map<String, String>) {
+    private val byTitle = library.groupBy { songTitle(it.title) }
+    private val byFingerprint = library.filter { it.fingerprint.isNotBlank() }.groupBy { it.fingerprint }
+
+    fun check(item: ImportItem): Presence {
+        fun close(file: LibraryFile) = abs(file.durationMs - item.durationMs) <= 2_000
+        val known = isrcFiles[item.isrc.uppercase()]
+        if (!known.isNullOrBlank() && item.durationMs > 0) {
+            // Legacy basenames alone cannot prove identity. Fall back to the normal song check.
+            val match = if (known.startsWith("q1:")) byFingerprint[known]?.singleOrNull() else null
+            if (match != null && match.durationMs > 0 && close(match)) return Presence.SAME_ISRC
+        }
+        return if (byTitle[songTitle(item.title)].orEmpty().any {
+                item.durationMs > 0 && it.durationMs > 0 && close(it) && sameSong(item.title, item.artist, it.title, it.artist)
+            }) Presence.SAME_SONG else Presence.NONE
+    }
 }
+
+internal fun presence(item: ImportItem, library: List<LibraryFile>, isrcFiles: Map<String, String>) =
+    PresenceIndex(library, isrcFiles).check(item)

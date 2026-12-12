@@ -15,6 +15,7 @@ import be.raph.pulse.data.edit.WriteResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** What Android must ask the user before Impulsion may rewrite a file it did not create. */
@@ -42,6 +43,13 @@ class AudioEditViewModel(application: Application) : AndroidViewModel(applicatio
         require(tags.title.isNotBlank() && tags.artist.isNotBlank()) { "Titre et artiste sont obligatoires." }
         val original = app.audioTools.stage(track.contentUri.toUri(), extension(track))
         try {
+            withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val hashes = be.raph.pulse.data.source.FileFingerprint
+                val actual = if (hashes.isQuick(track.fingerprint)) hashes.quick(original) else hashes.full(original)
+                require(actual == track.fingerprint && (track.sha256.isBlank() || hashes.full(original) == track.sha256)) {
+                    "Le fichier a changé. Actualisez la bibliothèque."
+                }
+            }
             val edited = app.audioTools.retag(original, tags, cover.takeIf { AudioEditRules.acceptsCover(extension(track)) })
             pending = Pending(track, original, edited, cover != null)
             write(consentGiven = false)
@@ -77,13 +85,18 @@ class AudioEditViewModel(application: Application) : AndroidViewModel(applicatio
 
     private suspend fun write(consentGiven: Boolean) {
         val job = pending ?: return
-        when (val outcome = app.audioTools.writeBack(job.track.contentUri.toUri(), job.track.mediaPath, job.edited, job.original, consentGiven)) {
+        val outcome = app.repository.whileScanPaused(job.track) {
+            app.audioTools.writeBack(job.track.contentUri.toUri(), job.track.mediaPath, job.edited, job.original, consentGiven,
+                job.track.trackId, job.track.fingerprint, job.coverChanged) { fingerprint ->
+                app.repository.adoptRewrittenFile(job.track.trackId, job.track.fingerprint, fingerprint, job.coverChanged)
+            }
+        }
+        when (outcome) {
             is WriteResult.NeedsConsent -> permission.value = EditPermission.Consent(outcome.sender)
             WriteResult.NeedsStoragePermission -> permission.value = EditPermission.Storage
             is WriteResult.Written -> {
                 pending = null
                 app.audioTools.discard(job.original)
-                app.repository.adoptRewrittenFile(job.track.trackId, job.track.fingerprint, outcome.fingerprint, job.coverChanged)
                 app.repository.refresh()
                 result.value = "Fichier mis à jour. Favoris, playlists et écoutes sont conservés."
             }

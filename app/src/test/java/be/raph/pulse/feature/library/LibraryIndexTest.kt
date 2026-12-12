@@ -27,6 +27,14 @@ class LibraryIndexTest {
         assertEquals(listOf("original"), index.recentlyAdded.map { it.trackId })
     }
 
+    @Test fun excludingTheOldestCopyDoesNotHideTheOtherFolder() {
+        val a = track("a", added = 10, fingerprint = "same").copy(mediaPath = "/music/hidden/a.mp3")
+        val b = track("b", added = 20, fingerprint = "same").copy(mediaPath = "/music/visible/b.mp3")
+        val index = LibraryIndex.build(listOf(a,b), setOf("/music/hidden"))
+        assertEquals("b", index.available.single().trackId)
+        assertEquals("a", index.canonicalIds["b"])
+    }
+
     @Test fun eachSortOrdersTheTracks() {
         val tracks = listOf(
             track("b2", title = "Zèbre", artist = "Bénabar", album = "Bouquet", number = 2, added = 30, duration = 200_000),

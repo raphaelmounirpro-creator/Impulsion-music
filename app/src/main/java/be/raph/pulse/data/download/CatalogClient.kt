@@ -19,20 +19,25 @@ class CatalogClient(private val userAgent: String) {
             is ImportLink.Deezer -> deezer(link)
             is ImportLink.Spotify -> spotify(link)
             is ImportLink.Short -> resolveShort(link.url)?.let { read(it) }
+            ImportLink.UnsupportedCatalog -> throw IOException("Collez le lien Spotify ou Deezer d’un artiste, d’un titre, d’un album ou d’une playlist.")
             is ImportLink.Media -> null
         }
     }
 
     private suspend fun resolveShort(url: String): ImportLink? {
         val (finalUrl, body) = get(url)
-        return listOf(finalUrl, body).firstNotNullOfOrNull { text ->
-            parseImportLink(text)?.takeIf { it is ImportLink.Deezer || it is ImportLink.Spotify }
-        }
+        return resolveCatalogTarget(finalUrl, body)
     }
 
     private suspend fun deezer(link: ImportLink.Deezer): ImportSource {
         val base = "https://api.deezer.com"
         return when (link.kind) {
+            CatalogKind.ARTIST -> {
+                val artist = json("$base/artist/${link.id}")
+                val top = json("$base/artist/${link.id}/top?limit=10")
+                val tracks = top.optJSONArray("data")?.objects().orEmpty().map { deezerTrack(it) }
+                artistSelection("Deezer", artist.optString("name"), tracks)
+            }
             CatalogKind.TRACK -> {
                 val track = json("$base/track/${link.id}")
                 ImportSource(track.optString("title"), listOf(deezerTrack(track)))
@@ -77,6 +82,10 @@ class CatalogClient(private val userAgent: String) {
     private suspend fun spotify(link: ImportLink.Spotify): ImportSource {
         val type = link.kind.name.lowercase()
         val (_, html) = get("https://open.spotify.com/embed/$type/${link.id}")
+        return parseSpotifyEmbed(link, html)
+    }
+
+    internal fun parseSpotifyEmbed(link: ImportLink.Spotify, html: String): ImportSource {
         val data = Regex("""<script id="__NEXT_DATA__" type="application/json">(.+?)</script>""", RegexOption.DOT_MATCHES_ALL)
             .find(html)?.groupValues?.get(1) ?: throw IOException("Page Spotify illisible")
         val entity = JSONObject(data).optJSONObject("props")?.optJSONObject("pageProps")?.optJSONObject("state")
@@ -95,9 +104,16 @@ class CatalogClient(private val userAgent: String) {
                 durationMs = track.optLong("duration"),
             )
         }
+        if (link.kind == CatalogKind.ARTIST) return artistSelection("Spotify", name, tracks)
         val partial = tracks.size >= 100 && link.kind == CatalogKind.PLAYLIST
         val notice = if (tracks.size >= 100 && !partial) "La page publique Spotify ne montre que les 100 premiers titres." else null
         return ImportSource(name, tracks, notice, spotifyPlaylist = if (partial) "https://open.spotify.com/playlist/${link.id}" else null)
+    }
+
+    private fun artistSelection(service: String, name: String, tracks: List<ImportItem>): ImportSource {
+        val songs = tracks.filter { it.title.isNotBlank() && it.artist.isNotBlank() && it.durationMs > 0 }.distinctBy { it.key }
+        if (songs.isEmpty()) throw IOException("Aucun titre public disponible pour cet artiste sur $service. Essayez le lien d’un album ou d’un titre.")
+        return ImportSource(name, songs, "Titres populaires proposés par $service. Pour les autres titres, collez le lien d’un album ou d’une playlist.")
     }
 
     private suspend fun json(url: String) = JSONObject(get(url).second)
@@ -114,6 +130,14 @@ class CatalogClient(private val userAgent: String) {
         /** A Spotify embed page weighs a few hundred kilobytes; Deezer pages much less. */
         const val MAX_BODY = 8 * 1024 * 1024
     }
+}
+
+/** Shared pages can contain unrelated links before the catalog link. */
+internal fun resolveCatalogTarget(finalUrl: String, body: String): ImportLink? {
+    fun catalog(text: String) = parseImportLink(text)?.takeIf { it is ImportLink.Deezer || it is ImportLink.Spotify }
+    catalog(finalUrl)?.let { return it }
+    return Regex("""https://(?:open\.spotify\.com|(?:www\.)?deezer\.com)/[^\s"'<>]+""", RegexOption.IGNORE_CASE)
+        .findAll(body.replace("\\/", "/")).firstNotNullOfOrNull { catalog(it.value) }
 }
 
 internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }

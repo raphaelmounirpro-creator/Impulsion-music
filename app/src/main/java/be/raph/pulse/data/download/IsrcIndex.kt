@@ -4,7 +4,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * ISRC of each title Impulsion downloaded, with the name of the file it produced, stored on the phone only.
+ * Maps ISRC to the published fingerprint (legacy values are file names), stored on the phone only.
  * Lets a later import recognize the same recording even when its catalog title is written differently.
  */
 class IsrcIndex(private val file: File) {

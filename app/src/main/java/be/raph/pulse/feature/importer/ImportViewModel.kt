@@ -50,6 +50,7 @@ class ImportViewModel(application: Application) : AndroidViewModel(application) 
     val jobs = app.downloads.jobs
     val sharedLink = app.sharedLink
     private var analysisJob: Job? = null
+    private var generation = 0L
 
     init { viewModelScope.launch { engineVersion.value = app.mediaEngine.version() } }
 
@@ -70,14 +71,14 @@ class ImportViewModel(application: Application) : AndroidViewModel(application) 
             message.value = "Collez un lien qui commence par https://"
             return
         }
-        launchAnalysis(library) { read(parsed, complete = true) }
+        launchAnalysis(library) { request -> read(parsed, complete = true, request) }
     }
 
     /**
      * Reads a TXT report (one link per line) or a UTF-8 M3U/M3U8 file and lists every title of every link, in
      * order. A link that fails is skipped and counted; the others are kept.
      */
-    fun importList(uri: Uri, library: List<Track>) = launchAnalysis(library) {
+    fun importList(uri: Uri, library: List<Track>) = launchAnalysis(library) { request ->
         val text = withContext(Dispatchers.IO) {
             app.contentResolver.openInputStream(uri)?.use { input ->
                 val bytes = input.readNBytesCompat(MAX_LIST_BYTES + 1)
@@ -90,9 +91,10 @@ class ImportViewModel(application: Application) : AndroidViewModel(application) 
         val items = mutableListOf<ImportItem>()
         var failed = 0
         links.forEachIndexed { index, url ->
+            if (request != generation) throw CancellationException()
             progress.value = "Lien ${index + 1} sur ${links.size} · ${items.size} titre(s) trouvé(s)"
             try {
-                items += read(parseImportLink(url) ?: return@forEachIndexed, complete = false).items
+                items += read(parseImportLink(url) ?: return@forEachIndexed, complete = false, request).items
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -108,16 +110,19 @@ class ImportViewModel(application: Application) : AndroidViewModel(application) 
         ImportSource("Liste importée", items, notice)
     }
 
-    private suspend fun read(parsed: ImportLink, complete: Boolean): ImportSource {
+    private suspend fun read(parsed: ImportLink, complete: Boolean, request: Long): ImportSource {
         val source = when (parsed) {
             is ImportLink.Media -> app.mediaEngine.analyze(parsed.url)
             else -> app.catalogs.read(parsed) ?: throw EngineException("Ce lien Spotify ou Deezer n’a pas pu être ouvert.")
         }
         val playlist = source.spotifyPlaylist ?: return source
         if (!complete) return source.copy(notice = "Une playlist Spotify de la liste est limitée à 100 titres ; analysez son lien seul pour la lire en entier.")
+        if (request != generation) throw CancellationException()
         progress.value = "Lecture de la playlist complète dans le lecteur public Spotify…"
         val full = runCatching {
-            app.spotifyWeb.read(playlist) { done, total -> progress.value = "Playlist Spotify : $done titre(s) lu(s) sur $total" }
+            app.spotifyWeb.read(playlist) { done, total ->
+                if (request == generation) progress.value = "Playlist Spotify : $done titre(s) lu(s) sur $total"
+            }
         }.onFailure { if (it is CancellationException) throw it; app.diagnostics.record("Lecteur public Spotify", it) }.getOrNull()
         return if (full != null && full.size > source.items.size) {
             source.copy(items = full, notice = "${full.size} titres lus dans le lecteur public Spotify.")
@@ -127,37 +132,47 @@ class ImportViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun launchAnalysis(library: List<Track>, load: suspend () -> ImportSource) {
+    private fun launchAnalysis(library: List<Track>, load: suspend (Long) -> ImportSource) {
+        val request = ++generation
         analysisJob?.cancel()
         analysisJob = viewModelScope.launch {
+            if (request != generation) return@launch
+            message.value = null
+            progress.value = null
             analyzing.value = true
             analysis.value = null
             try {
-                val source = load()
-                val files = library.map { LibraryFile(it.title, it.artist, it.durationMs, it.mediaPath) }
+                val source = load(request)
                 val isrcFiles = withContext(Dispatchers.IO) { app.isrcIndex.all() }
                 val candidates = withContext(Dispatchers.Default) {
-                    source.items.distinctBy { it.key }.map { item -> Candidate(item, presence(item, files, isrcFiles)) }
+                    val files = library.map { LibraryFile(it.title, it.artist, it.durationMs, it.mediaPath, it.fingerprint) }
+                    val index = PresenceIndex(files, isrcFiles)
+                    source.items.distinctBy { it.key }.map { item -> Candidate(item, index.check(item)) }
                 }
+                if (request != generation) return@launch
                 if (candidates.isEmpty()) throw EngineException("Aucun titre trouvé à cette adresse.")
                 analysis.value = Analysis(source.name.ifBlank { "Sans titre" }, candidates, source.notice)
                 selected.value = candidates.filterNot { it.inLibrary }.map { it.item.key }.toSet()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
+                if (request != generation) return@launch
                 app.diagnostics.record("Analyse de lien", failure)
                 message.value = failure.message ?: "Analyse impossible. Vérifiez la connexion."
             } finally {
-                analyzing.value = false
-                progress.value = null
+                if (request == generation) {
+                    progress.value = null
+                    analyzing.value = false
+                }
             }
         }
     }
 
     fun cancelAnalysis() {
+        generation++
         analysisJob?.cancel()
-        analyzing.value = false
         progress.value = null
+        analyzing.value = false
     }
 
     fun toggle(key: String) = selected.value.let { selected.value = if (key in it) it - key else it + key }

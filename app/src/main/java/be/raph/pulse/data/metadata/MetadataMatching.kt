@@ -89,7 +89,7 @@ object MetadataMatching {
     /** Same title, same artist (both known locally), a close duration and a high search score. */
     fun certain(track: Track, candidate: RemoteRecording): Boolean {
         if (candidate.score < CERTAIN_SCORE || track.artist == UNKNOWN_ARTIST || track.title == UNKNOWN_TITLE) return false
-        val durationOk = track.durationMs <= 0 || candidate.durationMs <= 0 || abs(track.durationMs - candidate.durationMs) <= DURATION_TOLERANCE_MS
+        val durationOk = track.durationMs > 0 && candidate.durationMs > 0 && abs(track.durationMs - candidate.durationMs) <= DURATION_TOLERANCE_MS
         return durationOk && same(track.title, candidate.title) && same(track.artist, candidate.artist)
     }
 

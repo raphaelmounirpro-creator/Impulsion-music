@@ -22,13 +22,13 @@ class DuplicateTracksTest {
         assertTrue(DuplicateTracks.plan(tracks.reversed()).isEmpty())
     }
 
-    @Test fun copyWithoutFullHashJoinsTheMatchingGroupWhateverTheOrder() {
+    @Test fun ambiguousCopyWithoutFullHashRemainsSeparateWhateverTheOrder() {
         val tracks = listOf(
             track("a", "q1:same", added = 10, sha256 = "sha-1"),
             track("b", "q1:same", added = 20),
             track("c", "sha-1", added = 30, available = false, sha256 = "sha-1"),
         )
-        val expected = mapOf("b" to "a", "c" to "a")
+        val expected = mapOf("c" to "a")
         assertEquals(expected, DuplicateTracks.plan(tracks))
         assertEquals(expected, DuplicateTracks.plan(tracks.reversed()))
     }

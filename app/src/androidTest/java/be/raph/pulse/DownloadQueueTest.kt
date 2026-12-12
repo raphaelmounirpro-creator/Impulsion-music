@@ -52,6 +52,21 @@ class DownloadQueueTest {
         Unit
     }
 
+    @Test fun timeoutPreservesJobsAndNeverResumesAnExplicitCancellation() = runBlocking {
+        val file = File(context.cacheDir, "queue-test-${System.nanoTime()}.json")
+        val queue = queue(file)
+        queue.enqueue(listOf(item(10), item(11), item(12)), AudioFormat.MP3)
+        queue.cancel(queue.jobs.value[1].id)
+        queue.interrupt()
+        assertEquals(listOf(JobState.Interrupted, JobState.Cancelled, JobState.Interrupted), queue.jobs.value.map { it.state })
+        withTimeout(10_000) {
+            while (!file.exists() || decodeJobs(file.readText()).size != 2) kotlinx.coroutines.delay(50)
+        }
+        assertEquals(listOf("test:10", "test:12"), queue(file).jobs.value.map { it.item.key })
+        queue.cancelAll()
+        assertTrue(queue.jobs.value.all { it.state == JobState.Cancelled })
+    }
+
     @Test fun unfinishedJobsComeBackInterruptedAndCanBeResumed() = runBlocking {
         val file = File(context.cacheDir, "queue-test-${System.nanoTime()}.json")
         // Saved by a previous run that was stopped.

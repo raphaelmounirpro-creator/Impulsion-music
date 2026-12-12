@@ -21,7 +21,7 @@ class RemoteServiceException(message: String, val retryable: Boolean) : IOExcept
 /** A MusicBrainz release and its release group, whose cover serves when the release has none. */
 data class RemoteRelease(val releaseId: String, val releaseGroupId: String?)
 
-class MusicBrainzClient(private val userAgent: String) {
+class MusicBrainzClient(private val userAgent: String, private val open: suspend (URL) -> HttpURLConnection = { throw MetadataNetworkUnavailable() }) {
     private val gate = Mutex()
     private var lastRequestAt = 0L
 
@@ -73,8 +73,8 @@ class MusicBrainzClient(private val userAgent: String) {
         null
     }
 
-    private fun fetch(address: String, maxBytes: Int, redirects: Int): ByteArray? {
-        val connection = URL(address).openConnection() as HttpURLConnection
+    private suspend fun fetch(address: String, maxBytes: Int, redirects: Int): ByteArray? {
+        val connection = open(URL(address))
         try {
             connection.connectTimeout = 10_000
             connection.readTimeout = 15_000
@@ -104,6 +104,8 @@ class MusicBrainzClient(private val userAgent: String) {
                     output.toByteArray()
                 }
             }
+        } catch (failure: MetadataNetworkUnavailable) {
+            throw failure
         } catch (failure: RemoteServiceException) {
             throw failure
         } catch (failure: IOException) {

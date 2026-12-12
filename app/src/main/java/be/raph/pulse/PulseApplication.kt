@@ -34,9 +34,11 @@ class PulseApplication : Application() {
     val artworkStore by lazy { ArtworkStore(File(filesDir, "artwork")) }
     val localMusicSource by lazy { LocalMusicSource(this, artworkStore) }
     val metadataRepository by lazy {
-        MetadataRepository(database, artworkStore, MusicBrainzClient("ImpulsionMusic/${BuildConfig.VERSION_NAME} ( ${BuildConfig.METADATA_CONTACT} )"))
+        val policy = be.raph.pulse.data.metadata.MetadataNetwork(this, settings)
+        MetadataRepository(database, artworkStore, MusicBrainzClient("ImpulsionMusic/${BuildConfig.VERSION_NAME} ( ${BuildConfig.METADATA_CONTACT} )", policy::connection))
     }
-    val repository by lazy { MusicRepository(database, localMusicSource) }
+    private lateinit var recovery: kotlinx.coroutines.Job
+    val repository: MusicRepository by lazy { MusicRepository(database, localMusicSource) { recovery.join() } }
     val settings by lazy { SettingsStore(this) }
     val backup by lazy { BackupManager(database, settings) }
     val diagnostics by lazy { DiagnosticLog(File(filesDir, "diagnostics/diagnostics.log")) }
@@ -54,8 +56,8 @@ class PulseApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         // A file rewrite interrupted by the app being killed gets its original back before anything else.
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            runCatching { audioTools.recoverInterrupted() }
+        recovery = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { audioTools.recoverInterrupted(repository::adoptRewrittenFile) }
                 .onSuccess { if (it > 0) diagnostics.record("Fichier rétabli après interruption") }
                 .onFailure { diagnostics.record("Rétablissement d’un fichier", it) }
         }

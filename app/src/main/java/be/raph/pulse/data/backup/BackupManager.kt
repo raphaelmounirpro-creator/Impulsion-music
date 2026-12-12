@@ -4,6 +4,9 @@ import androidx.room.withTransaction
 import be.raph.pulse.core.model.Mood
 import be.raph.pulse.core.model.SearchText
 import be.raph.pulse.core.model.TrackIdentity
+import be.raph.pulse.core.model.TrackSort
+import be.raph.pulse.data.repository.withOverride
+import be.raph.pulse.data.repository.searchDocument
 import be.raph.pulse.data.source.FileFingerprint
 import be.raph.pulse.data.SettingsStore
 import be.raph.pulse.data.database.*
@@ -18,13 +21,27 @@ import java.util.UUID
 /** Portable user data only. Music bytes and URI permissions are never exported. */
 class BackupManager(private val db: MusicDatabase, private val settings: SettingsStore) {
     suspend fun export(output: OutputStream, playlistsOnly: Boolean) {
+        output.write(prepare(playlistsOnly))
+        output.flush()
+    }
+
+    /** Build and validate before opening any document provider in truncate mode. */
+    suspend fun prepare(playlistsOnly: Boolean): ByteArray {
         val root = db.withTransaction {
             val dao = db.musicDao()
             val entries = dao.allEntries()
             val ids = entries.map { it.trackId }.toSet()
             val allTracks = dao.allTracks()
             val known = allTracks.mapTo(HashSet()) { it.trackId }
-            JSONObject().put("format", "PulseMusic").put("version", 1).put("playlistsOnly", playlistsOnly)
+            JSONObject().put("format", "PulseMusic").put("version", 2).put("playlistsOnly", playlistsOnly)
+                .put("corrections", JSONArray().apply {
+                    if (!playlistsOnly) known.chunked(800).forEach { chunk ->
+                        db.metadataDao().overrides(chunk).forEach { value ->
+                            put(JSONObject().put("track", value.trackId).put("title", value.title).put("artist", value.artist)
+                                .put("album", value.album).put("albumArtist", value.albumArtist).put("genre", value.genre).put("year", value.year))
+                        }
+                    }
+                })
                 .put("tracks", JSONArray().apply { allTracks.filter { !playlistsOnly || it.trackId in ids }.forEach { track ->
                     put(JSONObject().put("id", track.trackId).put("source", track.sourceId).put("external", track.externalId)
                         .put("title", track.title).put("artist", track.artist).put("album", track.album).put("duration", track.durationMs).put("fingerprint", track.fingerprint)
@@ -38,10 +55,11 @@ class BackupManager(private val db: MusicDatabase, private val settings: Setting
                 .put("moods", JSONArray().apply { if (!playlistsOnly) dao.allMoods().forEach { put(JSONObject().put("track", it.trackId).put("mood", it.mood)) } })
         }
         if (!playlistsOnly) root.put("restoreQueue", settings.restoreQueue.first()).put("equalizer", settings.exportEqualizer())
-        val bytes = root.toString(2).toByteArray(Charsets.UTF_8)
+        if (!playlistsOnly) root.put("sort", settings.trackSort.first().name)
+        parseAndMerge(root, validateOnly = true)
+        val bytes = root.toString().toByteArray(Charsets.UTF_8)
         require(bytes.size <= MAX_BYTES) { "Sauvegarde trop volumineuse (limite 32 Mo)." }
-        output.write(bytes)
-        output.flush()
+        return bytes
     }
 
     suspend fun restore(input: InputStream): String {
@@ -53,8 +71,12 @@ class BackupManager(private val db: MusicDatabase, private val settings: Setting
             require(buffer.size() + count <= MAX_BYTES) { "Sauvegarde trop volumineuse (limite 32 Mo)." }
             buffer.write(block, 0, count)
         }
-        val root = JSONObject(buffer.toString("UTF-8"))
-        require(root.getString("format") == "PulseMusic" && root.getInt("version") == 1) { "Format de sauvegarde non reconnu." }
+        return parseAndMerge(JSONObject(buffer.toString("UTF-8")), validateOnly = false)
+    }
+
+    private suspend fun parseAndMerge(root: JSONObject, validateOnly: Boolean): String {
+        val version = root.getInt("version")
+        require(root.getString("format") == "PulseMusic" && version in 1..2) { "Format de sauvegarde non reconnu." }
         fun rows(name: String, maximum: Int): List<JSONObject> = root.getJSONArray(name).let { array ->
             require(array.length() <= maximum) { "Trop de données dans la sauvegarde." }
             (0 until array.length()).map { array.getJSONObject(it) }
@@ -87,22 +109,35 @@ class BackupManager(private val db: MusicDatabase, private val settings: Setting
         }
         val events = rows("events", 200_000).map { ListeningEvent(it.text("id", 160), it.text("track", 160), it.getLong("at"), it.getLong("ms"), it.getBoolean("counted")) }
         require(events.all { it.trackId in trackIds && it.listenedMs >= 0 && it.startedAt >= 0 })
+        require(events.distinctBy { it.eventId }.size == events.size)
         val moods = (root.optJSONArray("moods") ?: JSONArray()).let { array ->
             require(array.length() <= 400_000)
             (0 until array.length()).map { array.getJSONObject(it).let { row -> MoodTag(row.text("track", 160), row.text("mood", 100)) } }
         }
         require(moods.all { it.trackId in trackIds && Mood.fromLabel(it.mood) != null })
+        val sort = if (version == 2 && root.has("sort")) TrackSort.valueOf(root.getString("sort")) else null
+        val corrections = if (version == 1) emptyList() else rows("corrections", 100_000).map { row ->
+            fun field(key: String) = if (row.isNull(key)) null else row.getString(key).also { require(it.length <= 2048) }
+            val id = row.text("track", 160)
+            require(id in trackIds)
+            MetadataOverride(id, field("title"), field("artist"), field("album"), field("albumArtist"), field("genre"),
+                if (row.isNull("year")) null else row.getInt("year").also { require(it in 0..9999) })
+                .also { require(listOfNotNull(it.title, it.artist, it.album).none(String::isBlank)) }
+        }
+        require(corrections.distinctBy { it.trackId }.size == corrections.size)
         // Validate settings before touching the database, so malformed imports are rejected atomically.
         val equalizer = root.optString("equalizer", "")
         val restorePreference = if (root.has("restoreQueue")) root.getBoolean("restoreQueue") else null
         if (equalizer.isNotBlank()) settings.validateEqualizerMerge(equalizer)
+        if (validateOnly) return ""
         db.withTransaction {
             val dao = db.musicDao()
             val current = dao.allTracks()
             val byId = current.associateBy { it.trackId }
             val byHash = current.groupBy { it.fingerprint }
             val bySha256 = current.filter { it.sha256.isNotEmpty() }.groupBy { it.sha256 }
-            fun Track.sameContent(other: Track) = TrackIdentity.sameContent(fingerprint, sha256, other.fingerprint, other.sha256)
+            fun Track.sameContent(other: Track) = sourceId == other.sourceId &&
+                TrackIdentity.sameContent(fingerprint, sha256, other.fingerprint, other.sha256)
             val mapping = mutableMapOf<String, String>()
             val claimed = mutableSetOf<String>()
             val added = mutableListOf<Track>()
@@ -119,6 +154,22 @@ class BackupManager(private val db: MusicDatabase, private val settings: Setting
             added.map { it.sourceId }.distinct().forEach { dao.upsertSource(MusicSourceEntity(it, "Source restaurée")) }
             dao.upsertTracks(added)
             dao.insertSearch(added.map { TrackSearch(it.trackId, SearchText.document(it.title, it.artist, it.album)) })
+            val metadata = db.metadataDao()
+            corrections.forEach { incoming ->
+                val id = mapping.getValue(incoming.trackId)
+                val local = metadata.override(id)
+                val merged = incoming.copy(trackId = id, title = local?.title ?: incoming.title,
+                    artist = local?.artist ?: incoming.artist, album = local?.album ?: incoming.album,
+                    albumArtist = local?.albumArtist ?: incoming.albumArtist, genre = local?.genre ?: incoming.genre,
+                    year = local?.year ?: incoming.year, coverPath = local?.coverPath, coverOrigin = local?.coverOrigin)
+                if (merged != local && merged != MetadataOverride(id)) {
+                    metadata.saveOverride(merged)
+                    val track = requireNotNull(dao.track(id)).withOverride(merged)
+                    dao.upsertTracks(listOf(track))
+                    dao.deleteSearch(listOf(id))
+                    dao.insertSearch(listOf(TrackSearch(id, track.searchDocument())))
+                }
+            }
             val existingPlaylists = dao.allPlaylists().map { it.playlistId }.toSet()
             playlists.filter { it.playlistId !in existingPlaylists }.forEach { dao.savePlaylist(it) }
             val existingEntries = dao.allEntries().groupBy { it.playlistId }
@@ -133,6 +184,7 @@ class BackupManager(private val db: MusicDatabase, private val settings: Setting
             events.filter { it.eventId !in existingEvents }.forEach { dao.saveEvent(it.copy(trackId = mapping.getValue(it.trackId))) }
             moods.forEach { dao.addMood(it.copy(trackId = mapping.getValue(it.trackId))) }
         }
+        sort?.let { settings.setTrackSort(it) }
         restorePreference?.let { settings.setRestoreQueue(it) }
         if (equalizer.isNotBlank()) settings.mergeEqualizer(equalizer)
         return "Sauvegarde fusionnée : ${playlists.size} playlists. Actualisez la musique pour retrouver les fichiers."

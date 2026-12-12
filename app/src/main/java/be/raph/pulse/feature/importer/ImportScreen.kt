@@ -6,11 +6,9 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -101,7 +99,7 @@ fun ImportScreen(model: ImportViewModel, library: List<Track>, snackbar: Snackba
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Ajouter de la musique", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Lien YouTube, YouTube Music, SoundCloud, Bandcamp… ou titre, album et playlist Spotify ou Deezer. Vous pouvez aussi « Partager » un lien vers Impulsion Music.",
+                        "Collez ou partagez un lien YouTube, YouTube Music, SoundCloud ou Bandcamp. Pour Spotify et Deezer, choisissez un artiste, un titre, un album ou une playlist.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
@@ -128,7 +126,7 @@ fun ImportScreen(model: ImportViewModel, library: List<Track>, snackbar: Snackba
                     ) { Text("Importer une liste TXT ou M3U") }
                     if (analyzing) Text(progress ?: "Analyse en cours… (le premier lancement prépare le moteur, quelques secondes)", style = MaterialTheme.typography.bodySmall)
                     Text("Format", style = MaterialTheme.typography.labelLarge)
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AudioFormat.entries.forEach { FilterChip(format == it, onClick = { model.chooseFormat(it) }, label = { Text(it.label) }) }
                     }
                 }

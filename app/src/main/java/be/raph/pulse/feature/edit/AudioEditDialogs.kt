@@ -92,8 +92,12 @@ fun EditTagsDialog(track: Track, model: AudioEditViewModel, notify: (String) -> 
 /** Re-encodes the file into another format; the copy goes to Music/Impulsion and the original stays. */
 @Composable
 fun ConvertDialog(track: Track, model: AudioEditViewModel, notify: (String) -> Unit, close: () -> Unit) {
+    val context = LocalContext.current
     val busy by model.busy.collectAsStateWithLifecycle()
     var format by remember { mutableStateOf(AudioFormat.MP3) }
+    val storage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) model.convert(track, format) else notify("Autorisez le stockage pour enregistrer la copie.")
+    }
     CloseOnResult(model, notify, close)
     AlertDialog(
         onDismissRequest = { if (!busy) close() },
@@ -114,7 +118,11 @@ fun ConvertDialog(track: Track, model: AudioEditViewModel, notify: (String) -> U
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         },
-        confirmButton = { TextButton(onClick = { model.convert(track, format) }, enabled = !busy) { Text("Convertir") } },
+        confirmButton = { TextButton(onClick = {
+            if (android.os.Build.VERSION.SDK_INT < 29 &&
+                context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) storage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else model.convert(track, format)
+        }, enabled = !busy) { Text("Convertir") } },
         dismissButton = { TextButton(onClick = close, enabled = !busy) { Text("Annuler") } },
     )
 }

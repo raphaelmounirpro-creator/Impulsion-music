@@ -40,7 +40,10 @@ object DuplicateTracks {
             val keys = listOfNotNull("f:" + track.fingerprint, track.sha256.takeIf(String::isNotBlank)?.let { "s:$it" })
             val group = keys.flatMap { byKey[it].orEmpty() }.firstOrNull { group ->
                 group.none { it.sha256.isNotBlank() && track.sha256.isNotBlank() && it.sha256 != track.sha256 } &&
-                    group.any { TrackIdentity.sameContent(track.fingerprint, track.sha256, it.fingerprint, it.sha256) }
+                    group.any { it.sourceId == track.sourceId &&
+                        (!track.fingerprint.startsWith("q1:") || !it.fingerprint.startsWith("q1:") ||
+                            (track.sha256.isNotEmpty() && it.sha256.isNotEmpty())) &&
+                        TrackIdentity.sameContent(track.fingerprint, track.sha256, it.fingerprint, it.sha256) }
             } ?: mutableListOf<Track>().also(groups::add)
             group += track
             keys.forEach { key -> byKey.getOrPut(key) { mutableListOf() }.let { list -> if (list.none { it === group }) list += group } }

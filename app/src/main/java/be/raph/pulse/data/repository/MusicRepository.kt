@@ -23,7 +23,7 @@ internal fun planLibraryWrite(stored: List<Track>, discovered: List<Track>): Lib
     return LibraryWrite(upserts, searchChanges, lost)
 }
 
-class MusicRepository(private val db: MusicDatabase, private val source: MusicSource) {
+class MusicRepository(private val db: MusicDatabase, private val source: MusicSource, private val awaitRecovery: suspend () -> Unit = {}) {
     private val dao = db.musicDao()
     private val metadata = db.metadataDao()
     private val scanMutex = Mutex()
@@ -45,6 +45,7 @@ class MusicRepository(private val db: MusicDatabase, private val source: MusicSo
     suspend fun refreshIfChanged(progress: (ScanProgress) -> Unit): ScanResult? = scan(false, true, progress)
 
     private suspend fun scan(full: Boolean, onlyIfChanged: Boolean, progress: (ScanProgress) -> Unit): ScanResult? = scanMutex.withLock {
+        awaitRecovery()
         val token = source.changeToken()
         val previousToken = dao.scanToken(source.sourceId)
         if (onlyIfChanged && token != null && token == previousToken) return@withLock null
@@ -188,9 +189,17 @@ class MusicRepository(private val db: MusicDatabase, private val source: MusicSo
      * is cleared so tags are read again, and the old full SHA-256 no longer describes the file. Corrections of the
      * rewritten fields now live in the file and are dropped.
      */
+    suspend fun <T> whileScanPaused(track: Track, write: suspend () -> T): T = scanMutex.withLock {
+        awaitRecovery()
+        val current = dao.track(track.trackId)
+        require(current != null && current.available && current.contentUri == track.contentUri &&
+            current.mediaPath == track.mediaPath && current.fingerprint == track.fingerprint) { "Fichier modifié. Actualisez la bibliothèque." }
+        write()
+    }
+
     suspend fun adoptRewrittenFile(trackId: String, oldFingerprint: String, newFingerprint: String, coverChanged: Boolean) = db.withTransaction {
-        val track = dao.track(trackId) ?: return@withTransaction
-        if (track.fingerprint != oldFingerprint) return@withTransaction
+        val track = requireNotNull(dao.track(trackId))
+        require(track.fingerprint == oldFingerprint || track.fingerprint == newFingerprint)
         dao.upsertTracks(listOf(track.copy(fingerprint = newFingerprint, sha256 = "", scanStamp = "")))
         metadata.override(trackId)?.let { old ->
             val kept = old.copy(title = null, artist = null, album = null,

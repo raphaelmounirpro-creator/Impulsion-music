@@ -12,6 +12,7 @@ import be.raph.pulse.PulseApplication
 import be.raph.pulse.core.model.CoverOrigin
 import be.raph.pulse.data.database.MetadataLookup
 import be.raph.pulse.data.database.Track
+import be.raph.pulse.data.download.readBounded
 import be.raph.pulse.data.metadata.MetadataEdit
 import be.raph.pulse.data.metadata.MetadataProposal
 import be.raph.pulse.data.metadata.MetadataWorker
@@ -65,7 +66,8 @@ class MetadataViewModel(application: Application) : AndroidViewModel(application
 
     fun setAutoLookup(enabled: Boolean) = launch {
         app.settings.setAutoLookup(enabled)
-        if (enabled) MetadataWorker.enqueue(app, wholeLibrary = false, wifiOnly = wifiOnly.value, replace = false)
+        if (enabled) MetadataWorker.enqueue(app, wholeLibrary = false, automatic = true)
+        else MetadataWorker.cancelAutomatic(app)
     }
     fun setAutoCovers(enabled: Boolean) = launch { app.settings.setAutoCovers(enabled) }
     fun setWifiOnly(enabled: Boolean) = launch { app.settings.setWifiOnly(enabled) }
@@ -79,7 +81,7 @@ class MetadataViewModel(application: Application) : AndroidViewModel(application
     fun cancelAnalysis() = MetadataWorker.cancel(app)
 
     private fun start(wholeLibrary: Boolean) {
-        MetadataWorker.enqueue(app, wholeLibrary, wifiOnly.value, replace = true)
+        MetadataWorker.enqueue(app, wholeLibrary, automatic = false)
         notice.value = if (wifiOnly.value && !onWifi()) "Analyse programmée : elle démarrera dès qu’un réseau Wi-Fi sera disponible." else "Analyse lancée en arrière-plan. La lecture n’est pas interrompue."
     }
 
@@ -95,7 +97,9 @@ class MetadataViewModel(application: Application) : AndroidViewModel(application
 
     fun chooseLocalCover(track: Track, uri: Uri) = launch("Pochette enregistrée.") {
         val bytes = withContext(Dispatchers.IO) {
-            requireNotNull(app.contentResolver.openInputStream(uri)) { "Image inaccessible." }.use { it.readBytes() }
+            requireNotNull(app.contentResolver.openInputStream(uri)) { "Image inaccessible." }.use {
+                it.readBounded(be.raph.pulse.data.source.ArtworkStore.MAX_INPUT)
+            }
         }
         require(repository.setCover(track.trackId, bytes, CoverOrigin.MANUAL)) { "Ce fichier n’est pas une image lisible." }
     }
@@ -135,7 +139,8 @@ class MetadataViewModel(application: Application) : AndroidViewModel(application
 
     private fun onWifi(): Boolean {
         val connectivity = app.getSystemService(ConnectivityManager::class.java)
-        return connectivity?.getNetworkCapabilities(connectivity.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+        val caps = connectivity?.getNetworkCapabilities(connectivity.activeNetwork) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
     }
 
     private fun launch(success: String? = null, block: suspend () -> Unit) {
@@ -146,6 +151,8 @@ class MetadataViewModel(application: Application) : AndroidViewModel(application
                 success?.let { notice.value = it }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: be.raph.pulse.data.metadata.MetadataNetworkUnavailable) {
+                error.value = "Connexion autorisée indisponible. Vérifiez le Wi-Fi."
             } catch (failure: RemoteServiceException) {
                 error.value = "Service de métadonnées indisponible. Réessayez plus tard."
             } catch (failure: IllegalArgumentException) {

@@ -167,8 +167,7 @@ class LocalMusicSource(private val context: Context, private val artwork: Artwor
             return index < durations.size && durations[index] <= duration + DURATION_TOLERANCE_MS
         }
         val sharedFingerprints = tracks.groupingBy { it.fingerprint }.eachCount().filterValues { it > 1 }.keys
-        val presentIds = tracks.mapTo(HashSet()) { it.externalId }
-        val hashedElsewhere = stored.filter { it.externalId !in presentIds && it.sha256.isNotEmpty() }.mapTo(HashSet()) { it.fingerprint }
+        val hashedElsewhere = stored.filter { it.sha256.isNotEmpty() }.mapTo(HashSet()) { it.fingerprint }
         val needed = tracks.indices.filter { index ->
             val track = tracks[index]
             track.sha256.isEmpty() &&

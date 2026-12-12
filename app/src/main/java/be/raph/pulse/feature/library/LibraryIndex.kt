@@ -22,6 +22,7 @@ data class LibraryIndex(
     val recentlyAdded: List<Track> = emptyList(),
     /** Hidden identical copies → the copy shown in their place. */
     val duplicates: Map<String, String> = emptyMap(),
+    val canonicalIds: Map<String, String> = emptyMap(),
 ) {
     fun album(key: String?) = albums.firstOrNull { it.key == key }
     fun artist(name: String?) = artists.firstOrNull { it.name == name }
@@ -39,8 +40,10 @@ data class LibraryIndex(
 
         fun build(tracks: List<Track>, excluded: Set<String> = emptySet()): LibraryIndex {
             val collator = collator()
-            val duplicates = DuplicateTracks.plan(tracks)
-            val shown = tracks.filterNot { it.trackId in duplicates || it.isExcludedBy(excluded) }
+            val eligible = tracks.filterNot { it.isExcludedBy(excluded) }
+            val duplicates = DuplicateTracks.plan(eligible)
+            val shown = eligible.filterNot { it.trackId in duplicates }
+            val canonical = if (excluded.isEmpty()) duplicates else DuplicateTracks.plan(tracks)
             val available = shown.filter { it.available }.sortedWith { a, b -> collator.compare(a.title, b.title) }
             val albums = available.groupBy(::albumKey).map { (key, values) ->
                 val sorted = values.sortedWith(albumOrder)
@@ -57,7 +60,7 @@ data class LibraryIndex(
                 ArtistGroup(name, values.sortedWith { a, b -> collator.compare(a.album, b.album).takeIf { it != 0 } ?: albumOrder.compare(a, b) })
             }.sortedWith { a, b -> collator.compare(a.name, b.name) }
             val recentlyAdded = available.filter { it.dateAdded > 0 }.sortedByDescending { it.dateAdded }.take(20)
-            return LibraryIndex(available, shown.filter { !it.available }, albums, artists, recentlyAdded, duplicates)
+            return LibraryIndex(available, shown.filter { !it.available }, albums, artists, recentlyAdded, duplicates, canonical)
         }
 
         /** [tracks] in the chosen order; ties fall back to the title. Albums stay together, in disc and track order. */

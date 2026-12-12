@@ -1,7 +1,6 @@
 package be.raph.pulse.data.download
 
 import android.content.Context
-import be.raph.pulse.BuildConfig
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
@@ -82,7 +81,7 @@ class MediaEngine(private val context: Context) {
     private fun mediaItem(info: JSONObject, url: String) = ImportItem(
         key = url,
         title = info.optString("track").ifBlank { info.optString("title") },
-        artist = info.optString("artist").ifBlank { info.optString("uploader").ifBlank { info.optString("channel") } }.removeSuffix(" - Topic"),
+        artist = info.optString("artist").takeUnless { it == "null" }.orEmpty(),
         album = info.optString("album"),
         durationMs = (info.optDouble("duration", 0.0) * 1000).toLong(),
         url = url,
@@ -157,10 +156,10 @@ class MediaEngine(private val context: Context) {
 
 internal fun readableError(raw: String?): String {
     // Raw output may hold links and paths: kept out of logcat in published builds.
-    if (BuildConfig.DEBUG) android.util.Log.w("MediaEngine", raw.orEmpty().takeLast(1500))
     val line = raw.orEmpty().lines().lastOrNull { it.startsWith("ERROR:") }?.removePrefix("ERROR:")?.trim()
     return when {
         line == null -> "Le téléchargement a échoué."
+        line.contains("DRM", ignoreCase = true) -> "Ce contenu est protégé par DRM. Utilisez un lien public vers un contenu que vous pouvez télécharger."
         "Unsupported URL" in line -> "Ce lien n’est pas pris en charge."
         "Private video" in line || "Sign in" in line -> "Contenu privé ou réservé à un compte connecté."
         "not available" in line || "unavailable" in line -> "Contenu indisponible dans votre pays ou supprimé."

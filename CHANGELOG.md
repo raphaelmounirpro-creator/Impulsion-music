@@ -1,5 +1,28 @@
 # Journal des versions
 
+## 1.3.1 — 12 décembre 2026 · locale
+
+- L’importeur reconnaît les fiches artistes Spotify, dont les liens français `/intl-fr/artist/…`, et les fiches artistes Deezer. Il présente les titres populaires du catalogue public en conservant les artistes crédités sur chaque morceau.
+- Les pages Spotify et Deezer non reconnues proposent les types de liens acceptés. Les véritables erreurs de protection DRM sont expliquées en français.
+- Sur petit écran, les formats audio passent à la ligne pour garder le bouton FLAC lisible.
+
+### Vérifications de la 1.3.1
+
+- 105 tests unitaires réussis dans chaque variante. Lint remonte 0 erreur et 9 avertissements en debug comme en release.
+- Sur Samsung sous Android 17, deux tests ciblés en stockage isolé ont vérifié le lien artiste Spotify réel et le refus explicite d’une page non prise en charge. La fiche a fourni 10 titres avec artistes et durées sans démarrage du moteur audio.
+- Sur émulateur Android 16 à pages de 16 Kio, la suite complète compte 48 tests réussis. L’APK release a présenté 10 titres pour la fiche Spotify et 10 pour une fiche Deezer. À 360 dp de largeur, FLAC est entièrement visible sur une seconde ligne. Ces essais portent sur l’analyse des fiches, sans transfert audio.
+- Les trois APK locaux ont conservé la signature de la 1.3.0. Les contrôles d’alignement portent sur 154 fichiers natifs ARM64 et 156 x86_64.
+
+## 1.3.0 — 12 décembre 2026 · locale
+
+- Les modifications audio vérifient la piste, la durée et les octets avant et après écriture. Une copie de secours est conservée jusqu’à la mise à jour de la bibliothèque.
+- La sauvegarde v2 valide le contenu avant l’écriture et vérifie le document enregistré. Elle ajoute les corrections de métadonnées et le tri. La v1 reste lisible.
+- La recherche de doublons et de sources vérifie mieux l’artiste, la version et la durée. Une copie visible reste disponible quand son autre dossier est masqué.
+- Les métadonnées et les pochettes utilisent la connexion autorisée. Désactiver la recherche automatique annule les tâches automatiques.
+- Les téléchargements interrompus peuvent être relancés sur demande. Une panne de l’index ISRC après publication ne lance plus une autre copie.
+- Une commande média Android 11 sans identité d’émetteur est ignorée. FFmpeg passe en 8.1.2 sur les deux architectures 64 bits.
+- [Résultats et limites](docs/VALIDATION_1.3.0.md).
+
 
 ## 1.2.1 — 12 décembre 2026
 

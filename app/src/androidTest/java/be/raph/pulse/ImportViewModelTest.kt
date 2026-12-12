@@ -58,6 +58,42 @@ class ImportViewModelTest {
         assertFalse(model.analyzing.value)
     }
 
+    /** A live public catalog check is opt-in. The normal suite only checks sharing offline. */
+    @Test fun sharedArtistNeedsExplicitAnalysisAndNeverUsesTheAudioEngine() = runBlocking {
+        val publicLink = InstrumentationRegistry.getArguments().getString("publicArtist")
+        val model = model()
+        val initial = app.mediaEngine.started
+        val link = publicLink ?: "https://open.spotify.com/intl-fr/artist/0123456789ABCDEFGHIJKL"
+        app.sharedLink.value = link
+        assertTrue(model.takeSharedLink())
+        assertEquals(link, model.link.value)
+        assertFalse(model.analyzing.value)
+        assertEquals(initial, app.mediaEngine.started)
+        if (publicLink != null) {
+            require(Regex("https://open[.]spotify[.]com/intl-fr/artist/[a-zA-Z0-9]{22}").matches(link))
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { model.analyze(emptyList()) }
+            withTimeout(45_000) { model.analyzing.first { !it } }
+            val result = requireNotNull(model.analysis.value) { model.message.value ?: "Analyse sans résultat" }
+            assertTrue(result.candidates.isNotEmpty())
+            assertTrue(result.candidates.all { it.item.url == null && it.item.durationMs > 0 && it.item.artist.isNotBlank() })
+            assertTrue(result.notice.orEmpty().contains("populaires"))
+            assertEquals(initial, app.mediaEngine.started)
+            android.util.Log.i("CatalogCheck", "Titres publics : ${result.candidates.size}")
+        }
+    }
+
+    @Test fun unsupportedSpotifyPageDoesNotReachTheAudioEngine() = runBlocking {
+        val model = model()
+        val initial = app.mediaEngine.started
+        model.link.value = "https://open.spotify.com/show/example"
+        model.analyze(emptyList())
+        val error = withTimeout(10_000) { model.message.first { it != null } }
+        assertTrue(error!!.contains("artiste"))
+        assertFalse(error.contains("DRM"))
+        assertNull(model.analysis.value)
+        assertEquals(initial, app.mediaEngine.started)
+    }
+
     @Test fun listWithoutHttpsLinksIsRefused() = runBlocking {
         val model = model()
         model.importList(listFile("http://youtu.be/dQw4w9WgXcQ\nrien d'autre"), emptyList())
@@ -81,6 +117,20 @@ class ImportViewModelTest {
 
         val message = withTimeout(120_000) { model.message.first { it != null } }
         assertEquals("Aucun titre trouvé à cette adresse.", message)
+        withTimeout(10_000) { model.analyzing.first { !it } }
+        assertNull(model.progress.value)
+    }
+
+    @Test fun replacedAnalysisCannotFinishItsSuccessor() = runBlocking {
+        val model = model()
+        val first = listFile("https://127.0.0.1:9/une-page")
+        val second = listFile("# Liste vide")
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            model.importList(first, emptyList())
+            model.cancelAnalysis()
+            model.importList(second, emptyList())
+        }
+        assertEquals("Aucun lien https:// reconnu dans ce fichier.", withTimeout(10_000) { model.message.first { it != null } })
         withTimeout(10_000) { model.analyzing.first { !it } }
         assertNull(model.progress.value)
     }

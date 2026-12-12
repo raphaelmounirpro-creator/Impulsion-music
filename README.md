@@ -4,10 +4,12 @@ Application Android qui réunit **Pulse Music** (lecteur hors ligne) et **AudioF
 
 Gratuite, sans publicité, sans compte et sans collecte de données. La lecture fonctionne entièrement hors ligne.
 
+**Version de travail 1.3.1** · [Import des fiches artistes](CHANGELOG.md) et [validation des protections de la 1.3.0](docs/VALIDATION_1.3.0.md). Les liens de téléchargement ci-dessous restent ceux de la version publiée 1.2.1.
+
 ## En bref
 
 - **Écouter** la musique enregistrée sur le téléphone : albums, artistes, favoris, playlists, recherche, égaliseur, minuterie, statistiques.
-- **Importer** de l’audio à partir d’un lien (YouTube, SoundCloud, Bandcamp…) ou d’une playlist Deezer ou Spotify, en MP3, M4A, Opus ou FLAC.
+- **Importer** de l’audio à partir d’un lien (YouTube, SoundCloud, Bandcamp…) ou sélectionner les titres d’un artiste, d’un album ou d’une playlist Deezer ou Spotify, en MP3, M4A, Opus ou FLAC.
 - **Modifier** le titre, l’artiste et la pochette d’un fichier, ou le **convertir** dans un autre format, sans réseau.
 
 ## Installer
@@ -47,7 +49,8 @@ Impulsion Music est un outil. Vous êtes responsable de ce que vous en faites. N
 
 **Importer (repris d’AudioForge)**, nouvel onglet de la barre de navigation :
 - Coller un lien ou utiliser **Partager → Impulsion Music** depuis YouTube, YouTube Music, SoundCloud, Bandcamp ou tout site pris en charge par yt-dlp. Un lien partagé remplit seulement le champ : l’analyse commence quand vous touchez **Analyser**. Seuls les liens `https://` sont acceptés. Les playlists et chaînes sont listées (2 000 entrées maximum).
-- Titres, albums et playlists **Deezer** (API publique, 2 000 titres maximum) et **Spotify**, sans compte. Pour chaque titre, Impulsion cherche une source, vérifie titre, artiste et durée (±20 s, préférence aux chaînes officielles et « - Topic », rejet des live, covers, remix…) et essaie jusqu’à 8 sources.
+- **Artiste Spotify ou Deezer** — Dans Importer, collez le lien de la fiche artiste et touchez **Analyser**. Impulsion présente les titres populaires fournis par la page publique Spotify ou les dix premiers titres proposés par Deezer. Cette sélection peut être incomplète. Pour une sortie précise, utilisez le lien de son album ou du titre. L’analyse seule ne télécharge aucun fichier audio.
+- **Titres, albums et playlists** — Impulsion lit les catalogues publics Deezer et Spotify sans compte. Lors du téléchargement, il compare le titre, l’artiste et la durée de chaque source avec le catalogue. La tolérance est de 2 secondes avec ISRC et de 5 secondes sans ISRC. Il peut essayer jusqu’à 8 sources compatibles.
 - Playlists Spotify de plus de 100 titres : comme AudioForge, Impulsion lit la liste complète (5 000 titres maximum) dans le lecteur web public Spotify, ouvert dans une vue cachée, sans compte. La lecture peut prendre plusieurs minutes. Si elle échoue, les 100 premiers titres restent listés.
 - **Importer une liste TXT ou M3U** : un rapport texte avec un lien par ligne, ou une playlist M3U/M3U8 en UTF-8 (2 000 liens maximum). Chaque lien est analysé et ses titres sont réunis dans une seule liste. Les commentaires, les chemins locaux et les flux HLS sont ignorés.
 - Les titres déjà présents sont décochés : même titre et même artiste, ou même **ISRC** qu’un fichier déjà téléchargé par Impulsion, toujours présent et de même durée (±2 s). Les ISRC proviennent de Deezer, sont écrits dans le fichier et sont conservés localement (`isrc-index.json`).
@@ -80,7 +83,16 @@ APK publiés (non débogables, réduits par R8, signés avec la clé des version
 
 Résultat : `app/build/outputs/apk/release/app-<architecture>-release.apk`. Ne pas définir `PULSE_RELEASE_*` pour ces APK : la clé de production produirait des APK incapables de mettre à jour ceux déjà installés (voir [docs/PRODUCTION.md](docs/PRODUCTION.md)).
 
-Tests sur un appareil ou un émulateur connecté : `.\scripts\build.ps1 -Tasks connectedDebugAndroidTest`.
+La première compilation de la 1.3.0 requiert `curl`, `tar` et une connexion pour récupérer les deux archives FFmpeg vérifiées. Voir [Dépendances](docs/DEPENDENCIES.md).
+
+Pour les tests complets, utiliser un émulateur dédié. Après `.\scripts\build.ps1 -Tasks assembleDebug,assembleDebugAndroidTest`, exécuter `.\scripts\test-device.ps1 -Serial emulator-5554` en adaptant le numéro. Le paquet de test `be.raph.impulsion.qa` possède son propre stockage. Les tests MediaStore créent temporairement des fichiers dans Musique.
+
+## Utiliser les protections de la 1.3.0
+
+- **Modification audio** — Si le fichier change pendant la demande d’autorisation, actualisez la bibliothèque. En cas d’interruption, relancez l’application. Si elle ne peut pas identifier la cible avec certitude, cherchez la copie « (original) » dans Musique/Impulsion.
+- **Sauvegarde** — Créez un nouveau document et conservez l’ancienne copie jusqu’à confirmation. Le format v2 accepte la restauration de la v1. Il inclut les corrections de texte et le tri dans l’export de bibliothèque. Les fichiers audio, images, dossiers exclus, accès Android, choix réseau et files en cours restent sur l’appareil. Le document JSON est lisible en clair et peut contenir l’historique d’écoute. Gardez-le en lieu sûr.
+- **Wi-Fi uniquement** — Le réglage des métadonnées couvre MusicBrainz et les pochettes, y compris les recherches manuelles et les redirections. Il accepte un Wi-Fi facturé au volume. Les imports AudioForge et mises à jour du moteur lancés séparément peuvent consommer des données mobiles.
+- **Interruption** — Dans Importer, demandez la reprise des tâches interrompues. Un titre peut être téléchargé de nouveau depuis le début. Une annulation volontaire le retire de la reprise.
 
 ## Vérifications du 12/12/2026 (version 1.2.0)
 
@@ -114,7 +126,7 @@ Tests sur un appareil ou un émulateur connecté : `.\scripts\build.ps1 -Tasks c
 - Un fichier modifié par une autre application change d’empreinte et perd ses favoris dans Impulsion, comme avant. Seules les modifications faites par Impulsion conservent l’identité.
 - Empreinte rapide (1.2) : un fichier nouveau ou modifié est reconnu par sa taille, son premier et son dernier Mio, sans être lu en entier. Deux fichiers qui ne différeraient qu’au milieu auraient la même empreinte rapide. Dans ce cas, et pour retrouver une piste créée avant la 1.2, le SHA-256 complet est calculé, une seule fois par fichier. Une actualisation complète d’une bibliothèque créée avant la 1.2 relit donc encore les fichiers concernés une fois.
 - Mise à jour de yt-dlp : la somme SHA-256 vient de la même page GitHub que le fichier. Elle protège contre un téléchargement corrompu ou modifié en route, pas contre une publication compromise chez yt-dlp (pas de signature vérifiée).
-- FFmpeg intégré : youtubedl-android 0.18.1, la dernière version disponible, embarque FFmpeg 7.1.1. Des failles corrigées dans FFmpeg 7.1.2 le concernent (dont CVE-2025-1373, CVE-2025-1594, CVE-2025-9951, CVE-2025-59732), surtout lors du décodage de fichiers piégés. Impulsion n’utilise FFmpeg que sur les fichiers que vous téléchargez, modifiez ou convertissez. N’importez que depuis des sources de confiance, en attendant une version corrigée de la bibliothèque.
+- La version de travail 1.3.0 utilise FFmpeg 8.1.2 sur arm64-v8a et x86_64. L’ancien APK armeabi-v7a et les APK 1.2.1 utilisent encore FFmpeg 7.1.1. N’importez que des fichiers de confiance. Voir [la provenance et les empreintes des archives natives](app/src/main/assets/licenses/FFmpeg-Impulsion.md).
 - Les APK sont signés avec une clé de développement locale, pas par Google Play. Ils ne sont pas distribués sur le Play Store, ce qui n’est pas un objectif du projet.
 - YouTube peut refuser les requêtes d’un appareil (« Please sign in »). Mettre à jour le moteur règle généralement ce problème.
 - Licences : youtubedl-android (GPL-3.0), yt-dlp (Unlicense), FFmpeg (GPL). L’APK combiné relève donc de la GPL-3.0 (texte : [COPYING](COPYING)) ; le code Pulse Music reste sous MIT ([LICENSE](LICENSE)). Notices complètes : [docs/RUNTIME_LICENSES.md](docs/RUNTIME_LICENSES.md), aussi incluses dans l’APK (`assets/licenses/`).

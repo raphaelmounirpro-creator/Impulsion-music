@@ -32,11 +32,13 @@ class FileRewriteTest {
     private lateinit var tools: LocalAudioTools
 
     @Before fun setUp() {
+        check(context.packageName.endsWith(".qa"))
         guards.deleteRecursively()
         tools = LocalAudioTools(context, MediaEngine(context))
     }
 
     @After fun tearDown() {
+        check(context.packageName.endsWith(".qa"))
         created.forEach { runCatching { resolver.delete(it, null, null) } }
         guards.deleteRecursively()
     }
@@ -55,14 +57,37 @@ class FileRewriteTest {
     }
 
     @Test fun interruptedRewriteGetsItsOriginalBackAtNextLaunch() = runBlocking {
-        val uri = audioFile("half-writ")
-        interruptedRewrite(uri, "original-content", "Music/Impulsion-tests/titre.mp3")
+        val uri = audioFile("")
+        interruptedRewrite(uri, "original-content", "")
 
         assertEquals(1, tools.recoverInterrupted())
 
         assertEquals("original-content", read(uri))
         assertTrue(guards.listFiles().orEmpty().isEmpty())
         assertEquals("Nothing left to recover", 0, tools.recoverInterrupted())
+    }
+
+    @Test fun changedWhileWaitingForConsentIsNotOverwritten() = runBlocking {
+        val uri = audioFile("newer-edit")
+        val result = runCatching { tools.writeBack(uri, "", temp("our-edit"), temp("old"), consentGiven = true) }
+        assertTrue(result.isFailure)
+        assertEquals("newer-edit", read(uri))
+        assertTrue(guards.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun interruptedAfterCompleteWriteRecoversDatabaseWithoutReplacingAudio() = runBlocking {
+        val uri = audioFile("before")
+        val after = temp("after")
+        val failed = runCatching {
+            tools.writeBack(uri, "", after, temp("before"), true, "stable", "old", true) { error("simulate stop") }
+        }
+        assertTrue(failed.isFailure)
+        var restored = false
+        assertEquals(1, tools.recoverInterrupted { id, old, updated, cover ->
+            restored = id == "stable" && old == "old" && updated == FileFingerprint.quick(after) && cover
+        })
+        assertTrue(restored)
+        assertEquals("after", read(uri))
     }
 
     @Test fun unreachableFileHasItsOriginalPublishedInsteadOfLost() = runBlocking {

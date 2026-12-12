@@ -22,8 +22,10 @@ class ImportListsTest {
 
     @Test fun isrcRecognizesARenamedDownloadOfSameLength() {
         val item = ImportItem("deezer:1", "Song (Remastered 2011)", "Band", durationMs = 200_000, isrc = "gbaye0000001")
-        val library = listOf(LibraryFile("Autre nom", "Autre", 201_500, "/storage/emulated/0/Music/Impulsion/Band - Song.mp3"))
-        val index = mapOf("GBAYE0000001" to "Band - Song.mp3")
+        val library = listOf(LibraryFile("Autre nom", "Autre", 201_500, "/storage/emulated/0/Music/Impulsion/Band - Song.mp3", "q1:recording"))
+        val index = mapOf("GBAYE0000001" to "q1:recording")
+        assertEquals(Presence.NONE, presence(item, library, mapOf("GBAYE0000001" to "Band - Song.mp3")))
+        assertEquals(Presence.NONE, presence(item, library + library, index))
         assertEquals(Presence.SAME_ISRC, presence(item, library, index))
         assertEquals(Presence.NONE, presence(item, library.map { it.copy(durationMs = 210_000) }, index))
         assertEquals(Presence.NONE, presence(item, emptyList(), index))
@@ -31,7 +33,8 @@ class ImportListsTest {
 
     @Test fun titleAndArtistStillMatchWithoutIsrc() {
         val item = ImportItem("k", "Été", "Artiste feat. X")
-        assertEquals(Presence.SAME_SONG, presence(item, listOf(LibraryFile("ete", "Artiste", 0, "/a.mp3")), emptyMap()))
+        assertEquals(Presence.NONE, presence(item, listOf(LibraryFile("ete", "Artiste", 0, "/a.mp3")), emptyMap()))
+        assertEquals(Presence.SAME_SONG, presence(item.copy(durationMs = 180000), listOf(LibraryFile("ete", "Artiste", 180000, "/a.mp3")), emptyMap()))
     }
 
     @Test fun isrcIndexKeepsValidCodesOnly() {

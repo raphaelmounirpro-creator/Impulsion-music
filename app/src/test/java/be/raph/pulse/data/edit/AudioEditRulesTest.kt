@@ -56,6 +56,8 @@ class AudioEditRulesTest {
     @Test fun durationToleranceIsTwoSeconds() {
         assertTrue(AudioEditRules.sameDuration(180_000, 181_999))
         assertFalse(AudioEditRules.sameDuration(180_000, 182_500))
-        assertTrue(AudioEditRules.sameDuration(0, 5_000))
+        assertFalse(AudioEditRules.sameDuration(0, 5_000))
+        assertFalse(AudioEditRules.sameDuration(0, 0))
+        assertFalse(AudioEditRules.sameDuration(1_500, 0))
     }
 }

@@ -17,7 +17,7 @@ import be.raph.pulse.MainActivity
 import be.raph.pulse.PulseApplication
 import be.raph.pulse.R
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.collect
 
 /** Keeps the process alive while the queue works (screen off, other apps), with a progress notification. */
 class DownloadService : Service() {
@@ -32,11 +32,11 @@ class DownloadService : Service() {
         ServiceCompat.startForeground(this, ID, notification("Préparation…", 0, 0), type)
         scope.coroutineContext.cancelChildren()
         scope.launch {
-            (application as PulseApplication).downloads.jobs.collectLatest { jobs ->
+            (application as PulseApplication).downloads.jobs.collect { jobs ->
                 val pending = jobs.count { !it.finished }
                 if (pending == 0) {
                     stopSelf()
-                    return@collectLatest
+                    return@collect
                 }
                 val done = jobs.count { it.state is JobState.Done }
                 val current = jobs.firstOrNull { it.state is JobState.Downloading || it.state is JobState.Searching }
@@ -49,7 +49,7 @@ class DownloadService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        (application as PulseApplication).downloads.cancelAll()
+        (application as PulseApplication).downloads.interrupt()
         stopSelf()
     }
 

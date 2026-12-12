@@ -13,6 +13,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import be.raph.pulse.data.source.FileFingerprint
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -29,7 +33,7 @@ sealed interface JobState {
     data object Interrupted : JobState
 }
 
-data class DownloadJob(val id: String, val item: ImportItem, val format: AudioFormat, val state: JobState = JobState.Waiting) {
+data class DownloadJob(val id: String, val item: ImportItem, val format: AudioFormat, val state: JobState = JobState.Waiting, val attempt: Long = 0) {
     val finished get() = state is JobState.Done || state is JobState.Failed || state is JobState.Cancelled || state is JobState.Interrupted
     /** Still to download: kept on disk so that stopping the app does not lose it. */
     val unfinishedWork get() = !finished || state is JobState.Interrupted
@@ -49,7 +53,7 @@ internal fun encodeJobs(jobs: List<DownloadJob>): String = JSONArray().apply {
 internal fun decodeJobs(text: String): List<DownloadJob> = runCatching { JSONArray(text).objects() }.getOrDefault(emptyList()).mapNotNull { row ->
     runCatching {
         DownloadJob(
-            id = row.getString("id"),
+            id = row.getString("id").also { require(it.matches(Regex("[A-Za-z0-9_-]{1,100}"))) },
             item = ImportItem(
                 key = row.getString("key"), title = row.getString("title"), artist = row.optString("artist"),
                 album = row.optString("album"), durationMs = row.optLong("duration"),
@@ -78,7 +82,8 @@ class DownloadQueue(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _jobs = MutableStateFlow(runCatching { decodeJobs(queueFile.readText()) }.getOrDefault(emptyList()))
     val jobs: StateFlow<List<DownloadJob>> = _jobs.asStateFlow()
-    private var worker: Job? = null
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    private val writes = Mutex()
     @Volatile private var currentId: String? = null
 
     init {
@@ -86,16 +91,31 @@ class DownloadQueue(
         scope.launch(Dispatchers.IO) {
             _jobs.map { list -> list.filter { it.unfinishedWork }.map { it.copy(state = JobState.Interrupted) } }
                 .distinctUntilChanged()
-                .collect { pending ->
-                    runCatching { if (pending.isEmpty()) queueFile.delete() else queueFile.writeTextAtomically(encodeJobs(pending)) }
+                .collect {
+                    runCatching { persist() }
                         .onFailure { diagnostics.record("File de téléchargement", it) }
                 }
         }
+        scope.launch(Dispatchers.IO) {
+            for (signal in wake) {
+                while (true) {
+                    val job = _jobs.value.firstOrNull { it.state == JobState.Waiting } ?: break
+                    run(job)
+                }
+            }
+        }
+    }
+
+    // Take the snapshot under the lock, so a delayed write cannot resurrect an old job.
+    private suspend fun persist() = writes.withLock {
+        val pending = _jobs.value.filter { it.unfinishedWork }
+        if (pending.isEmpty()) java.nio.file.Files.deleteIfExists(queueFile.toPath())
+        else queueFile.writeTextAtomically(encodeJobs(pending))
     }
 
     /** Puts every interrupted job back in the queue. */
     fun resumeInterrupted() {
-        _jobs.update { list -> list.map { if (it.state == JobState.Interrupted) it.copy(state = JobState.Waiting) else it } }
+        _jobs.update { list -> list.map { if (it.state == JobState.Interrupted) it.copy(state = JobState.Waiting, attempt = it.attempt + 1) else it } }
         onBusy()
         start()
     }
@@ -112,46 +132,66 @@ class DownloadQueue(
         if (currentId == id) engine.cancel(id)
     }
 
-    fun cancelAll() = _jobs.value.filter { it.unfinishedWork }.forEach { cancel(it.id) }
+    fun cancelAll() = stopPending(JobState.Cancelled)
+
+    /** A system timeout must preserve every unfinished entry for explicit resume. */
+    fun interrupt() = stopPending(JobState.Interrupted)
+
+    private fun stopPending(state: JobState) {
+        val active = currentId
+        _jobs.update { list -> list.map { if (it.unfinishedWork) it.copy(state = state) else it } }
+        active?.let(engine::cancel)
+    }
 
     fun retry(id: String) {
-        set(id) { if (it.state is JobState.Failed || it.state is JobState.Cancelled || it.state is JobState.Interrupted) JobState.Waiting else it.state }
+        _jobs.update { list -> list.map {
+            if (it.id == id && it.finished && it.state !is JobState.Done) it.copy(state = JobState.Waiting, attempt = it.attempt + 1) else it
+        } }
         onBusy()
         start()
     }
 
     fun clearFinished() = _jobs.update { list -> list.filter { it.unfinishedWork } }
 
-    @Synchronized
     private fun start() {
-        if (worker?.isActive == true) return
-        worker = scope.launch {
-            while (true) {
-                val job = _jobs.value.firstOrNull { it.state == JobState.Waiting } ?: break
-                run(job)
-            }
-        }
+        wake.trySend(Unit)
+    }
+
+    private fun active(job: DownloadJob) = _jobs.value.any { it.id == job.id && it.attempt == job.attempt && !it.finished }
+
+    private fun advance(job: DownloadJob, state: JobState) {
+        set(job.id) { if (it.attempt == job.attempt && !it.finished) state else it.state }
     }
 
     private suspend fun run(job: DownloadJob) {
         currentId = job.id
         val folder = File(context.cacheDir, "downloads/${job.id}")
         try {
+            persist()
+            if (!active(job)) return
             val sources = if (job.item.url != null) listOf(job.item.url) else {
-                set(job.id) { JobState.Searching }
+                advance(job, JobState.Searching)
                 engine.findSources(job.item, job.id).take(MAX_SOURCES).map { it.url }
             }
             if (sources.isEmpty()) throw EngineException("Aucune source fiable trouvée (titre, artiste et durée).")
             var lastError: Exception? = null
             for (source in sources) {
-                if (state(job.id) == JobState.Cancelled) return
+                if (!active(job)) return
                 try {
                     folder.deleteRecursively()
-                    set(job.id) { JobState.Downloading(0f, hostOf(source)) }
+                    advance(job, JobState.Downloading(0f, hostOf(source)))
+                    if (!active(job)) return
                     val file = engine.download(source, job.item, job.format, folder, job.id) { p ->
                         set(job.id) { current -> current.state.let { s -> if (s is JobState.Downloading) s.copy(progress = p) else s } }
                     }
-                    // Catalog values are written by FFmpeg: yt-dlp's --parse-metadata splits them at ":".
+                    if (!active(job)) return
+                    if (job.item.url == null && job.item.durationMs > 0) {
+                        val duration = audioTools.durationMs(file)
+                        val tolerance = if (job.item.isrc.isBlank()) 5_000 else 2_000
+                        if (duration <= 0 || kotlin.math.abs(duration - job.item.durationMs) > tolerance) {
+                            throw EngineException("La durée du fichier ne correspond pas au catalogue.")
+                        }
+                    }
                     // If tagging fails, the file keeps the page's tags rather than being lost.
                     // The tagged copy keeps the downloaded name ("Artiste - Titre"); untagged file if anything fails.
                     val published = try {
@@ -162,11 +202,16 @@ class DownloadQueue(
                         diagnostics.record("Balises du téléchargement", failure)
                         file
                     }
-                    val path = MusicFolder.publish(context, published)
-                    isrcIndex.record(job.item.isrc, path.substringAfterLast('/'))
+                    if (!active(job)) return
+                    val path = MusicFolder.publish(context, published) { active(job) }
                     set(job.id) { JobState.Done(path) }
+                    runCatching { persist() }.onFailure { diagnostics.record("File de téléchargement", it) }
+                    if (job.item.isrc.isNotBlank()) runCatching {
+                        isrcIndex.record(job.item.isrc, FileFingerprint.quick(published))
+                    }.onFailure { diagnostics.record("Index ISRC", it) }
                     return
                 } catch (cancelled: YoutubeDL.CanceledException) {
+                    advance(job, JobState.Interrupted)
                     return
                 } catch (failure: EngineException) {
                     lastError = failure
@@ -176,17 +221,15 @@ class DownloadQueue(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            if (state(job.id) != JobState.Cancelled) {
+            if (active(job)) {
                 diagnostics.record("Téléchargement", failure)
-                set(job.id) { JobState.Failed(failure.message ?: "Le téléchargement a échoué.") }
+                advance(job, JobState.Failed(failure.message ?: "Le téléchargement a échoué."))
             }
         } finally {
             currentId = null
             folder.deleteRecursively()
         }
     }
-
-    private fun state(id: String) = _jobs.value.firstOrNull { it.id == id }?.state
 
     private fun set(id: String, change: (DownloadJob) -> JobState) =
         _jobs.update { list -> list.map { if (it.id == id) it.copy(state = change(it)) else it } }

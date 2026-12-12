@@ -45,7 +45,10 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
     /** Present tracks in the chosen order, sorted off the main thread. */
     val sortedTracks = combine(library, trackSort) { index, sort -> if (sort == TrackSort.Title) index.available else LibraryIndex.sort(index.available, sort) }
         .flowOn(Dispatchers.Default).stateIn(viewModelScope, sharing, emptyList())
-    val favorites = repository.favorites.map { it.toSet() }.stateIn(viewModelScope, sharing, emptySet())
+    val favorites = combine(repository.favorites, library) { ids, index ->
+        val saved = ids.toSet()
+        saved + index.canonicalIds.filterValues { it in saved }.keys
+    }.stateIn(viewModelScope, sharing, emptySet())
     val playlists = repository.playlists.stateIn(viewModelScope, sharing, emptyList())
     fun statisticsBetween(since: Long, before: Long) = repository.statisticsBetween(since, before)
     val moods = repository.moods.stateIn(viewModelScope, sharing, emptyList())
@@ -177,7 +180,7 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
             if (report != null) {
                 scanReport.value = report
                 // Explicit setting only: new incomplete titles are looked up online after the scan (MusicBrainz).
-                if (app.settings.autoLookup.first()) MetadataWorker.enqueue(app, wholeLibrary = false, wifiOnly = app.settings.wifiOnly.first(), replace = false)
+                if (app.settings.autoLookup.first()) MetadataWorker.enqueue(app, wholeLibrary = false, automatic = true)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -210,7 +213,7 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
         }
     }
 
-    fun favorite(id: String) = action("Favoris") { repository.toggleFavorite(id) }
+    fun favorite(id: String) = action("Favoris") { repository.toggleFavorite(library.value.canonicalIds[id] ?: id) }
     fun savePlaylist(id: String?, name: String) = action("Playlists") { if (id == null) repository.savePlaylist(name = name) else repository.savePlaylist(id, name) }
     val m3uPreview = MutableStateFlow<List<M3uMatch>?>(null)
     val m3uBusy = MutableStateFlow(false)

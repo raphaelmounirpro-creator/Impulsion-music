@@ -60,9 +60,9 @@ fun SettingsScreen(music: MusicViewModel, model: SettingsViewModel, access: Libr
         item { OutlinedButton(onClick = openEqualizer) { Text("Égaliseur et profils audio") } }
         item {
             Section("Sauvegardes locales") {
-                Text("Exportez vos playlists seules ou sauvegardez aussi favoris, humeurs, écoutes et réglages. Les fichiers audio et la file de lecture ne sont pas inclus.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("La sauvegarde comprend playlists, favoris, humeurs, écoutes, corrections de texte, tri, égaliseur et préférence de reprise. Audio, images, file, dossiers exclus et réglages réseau restent sur ce téléphone.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { playlistsOnly = false; export.launch("Pulse-Music-sauvegarde.json") }, enabled = !busy) { Text("Tout sauvegarder") }
+                    Button(onClick = { playlistsOnly = false; export.launch("Impulsion-${System.currentTimeMillis()}.json") }, enabled = !busy) { Text("Tout sauvegarder") }
                     OutlinedButton(onClick = { playlistsOnly = true; export.launch("Pulse-Music-playlists.json") }, enabled = !busy) { Text("Exporter les playlists") }
                     OutlinedButton(onClick = { restoreFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, enabled = !busy) { Text("Importer une sauvegarde") }
                 }
