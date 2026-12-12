@@ -16,6 +16,19 @@ import kotlinx.coroutines.flow.first
 @RunWith(AndroidJUnit4::class)
 class NavigationTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @Test fun spotifyHelpKeepsThePlaylistLink() {
+        compose.onNodeWithText("Importer").performClick()
+        val url = "https://open.spotify.com/playlist/0123456789ABCDEFGHIJKL"
+        compose.onNode(hasSetTextAction()).performTextReplacement(url)
+        compose.onNodeWithText("Partager une playlist Spotify").performScrollTo().performClick()
+        compose.onNodeWithText("Partage direct").assertExists()
+        compose.onNodeWithText("Copier et coller").assertExists()
+        compose.onNodeWithText("Version ordinateur", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Fermer").performClick()
+        compose.onNode(hasSetTextAction()).assertTextContains(url)
+        compose.onNodeWithText("Analyser").assertIsEnabled()
+    }
+
     @Test fun equalizerProfilesCanBeSavedAppliedAndRemoved() {
         val profileName = "Profil QA ${System.nanoTime()}"
         // Since Impulsion, the equalizer is reached from Settings (the bar holds Importer instead).

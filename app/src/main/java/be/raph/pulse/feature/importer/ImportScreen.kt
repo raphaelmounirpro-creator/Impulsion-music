@@ -6,6 +6,8 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,6 +18,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
@@ -49,6 +52,8 @@ fun ImportScreen(model: ImportViewModel, library: List<Track>, snackbar: Snackba
     val updating by model.updating.collectAsStateWithLifecycle()
     val progress by model.progress.collectAsStateWithLifecycle()
     var estimate by remember { mutableStateOf<SpaceEstimate?>(null) }
+    var showSpotifyHelp by rememberSaveable { mutableStateOf(false) }
+    if (showSpotifyHelp) SpotifyPlaylistHelp { showSpotifyHelp = false }
     val listPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { model.importList(it, library) } }
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -102,6 +107,7 @@ fun ImportScreen(model: ImportViewModel, library: List<Track>, snackbar: Snackba
                         "Collez ou partagez un lien YouTube, YouTube Music, SoundCloud ou Bandcamp. Pour Spotify et Deezer, choisissez un artiste, un titre, un album ou une playlist.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    TextButton(onClick = { showSpotifyHelp = true }) { Text("Partager une playlist Spotify") }
                     OutlinedTextField(
                         value = link, onValueChange = { model.link.value = it },
                         modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Lien") },
@@ -205,6 +211,27 @@ fun ImportScreen(model: ImportViewModel, library: List<Track>, snackbar: Snackba
             }
         }
     }
+}
+
+@Composable
+private fun SpotifyPlaylistHelp(close: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Depuis Spotify") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Gardez Spotify installé. Ouvrez la playlist et touchez les trois points en haut de la liste, puis Partager.")
+                Text("Partage direct", style = MaterialTheme.typography.titleSmall)
+                Text("Choisissez Impulsion Music si elle apparaît dans le menu de partage, puis touchez Analyser.")
+                Text("Copier et coller", style = MaterialTheme.typography.titleSmall)
+                Text("Dans Spotify, choisissez Copier le lien. Revenez dans Importer et touchez Coller, puis Analyser.")
+                Text("Avec Chrome", style = MaterialTheme.typography.titleSmall)
+                Text("Saisissez open.spotify.com dans Chrome. Dans le menu ⋮, activez Version ordinateur. Ouvrez la playlist et copiez son adresse.")
+                Text("Le lien d’une playlist contient /playlist/. Une fiche /artist/ donne seulement les titres populaires. La liste doit être accessible sans connexion à Spotify.")
+            }
+        },
+        confirmButton = { TextButton(onClick = close) { Text("Fermer") } },
+    )
 }
 
 private fun bytes(value: Long): String =

@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CatalogTest {
+    @Test fun playlistSharingKeepsThePlaylistInsteadOfOneTrack() {
+        val playlist = ImportLink.Spotify(CatalogKind.PLAYLIST, "0123456789ABCDEFGHIJKL")
+        val url = "https://open.spotify.com/intl-fr/playlist/${playlist.id}?si=share"
+        assertEquals(playlist, parseImportLink("Voici ma playlist !\n$url"))
+        assertEquals(playlist, parseImportLink(url.replace("intl-fr/", "")))
+        assertEquals(playlist, resolveCatalogTarget(url, ""))
+        assertEquals(playlist, resolveCatalogTarget("https://spotify.link/example", """<link rel="canonical" href="$url">"""))
+    }
+
     @Test fun artistPagesUseTheCatalogInsteadOfDirectAudio() {
         val artist = ImportLink.Spotify(CatalogKind.ARTIST, "0123456789ABCDEFGHIJKL")
         val url = "https://open.spotify.com/intl-fr/artist/${artist.id}"

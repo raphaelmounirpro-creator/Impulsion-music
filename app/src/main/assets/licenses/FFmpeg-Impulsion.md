@@ -1,4 +1,4 @@
-# FFmpeg et FFprobe dans Impulsion Music 1.3.0
+# FFmpeg et FFprobe dans Impulsion Music depuis la version 1.3.0
 
 Sur arm64-v8a et x86_64, le wrapper youtubedl-android 0.18.1 charge les exécutables et bibliothèques partagées de la [distribution Android GPL de tqk2811](https://github.com/tqk2811/FFmpegBuild/releases/tag/Release-Android-2026-08-06). Les fichiers sont reconditionnés dans l’AAR par les tâches `prepareFFmpeg` et `patchedFFmpeg` de `app/build.gradle.kts`.
 
