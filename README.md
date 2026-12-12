@@ -16,15 +16,15 @@ Android 8.0 ou plus récent.
 
 1. Depuis votre téléphone, téléchargez l’APK qui correspond à votre appareil :
 
-### [⬇️ Télécharger pour téléphone (arm64-v8a, 55 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.2/Impulsion-Music-1.2.0-arm64-v8a.apk)
+### [⬇️ Télécharger pour téléphone (arm64-v8a, 55 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.2.1/Impulsion-Music-1.2.1-arm64-v8a.apk)
 
    Convient à presque tous les téléphones sortis depuis 2017. **En cas de doute, prenez celui-ci.**
 
    Autres versions, seulement si celle du dessus ne s’installe pas :
-   - [⬇️ Ancien téléphone 32 bits (armeabi-v7a, 48 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.2/Impulsion-Music-1.2.0-armeabi-v7a.apk)
-   - [⬇️ Émulateur PC : BlueStacks, Android Studio (x86_64, 57 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.2/Impulsion-Music-1.2.0-x86_64.apk)
+   - [⬇️ Ancien téléphone 32 bits (armeabi-v7a, 48 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.2.1/Impulsion-Music-1.2.1-armeabi-v7a.apk)
+   - [⬇️ Émulateur PC : BlueStacks, Android Studio (x86_64, 57 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.2.1/Impulsion-Music-1.2.1-x86_64.apk)
 
-   Vous avez déjà la 1.0 ou la 1.1 : installez la 1.2 par-dessus, sans désinstaller. La signature est la même ; favoris, playlists et écoutes sont conservés.
+   Vous avez déjà la 1.0, la 1.1 ou la 1.2 : installez la 1.2.1 par-dessus, sans désinstaller. La signature est la même ; favoris, playlists et écoutes sont conservés.
 
    Toutes les versions : page [Releases](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases).
 2. Ouvrez le fichier téléchargé. Android demande d’autoriser l’installation depuis votre navigateur ou votre gestionnaire de fichiers : acceptez pour cette application uniquement.

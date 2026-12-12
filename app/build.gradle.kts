@@ -11,8 +11,8 @@ android {
         applicationId = "be.raph.impulsion"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Contact sent in the User-Agent of MusicBrainz requests, as its rules require (project page, never a personal address).
         val metadataContact = (project.findProperty("pulse.metadataContact") as String?) ?: "https://github.com/raphaelmounirpro-creator/Impulsion-music"

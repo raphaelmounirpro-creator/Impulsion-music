@@ -1,7 +1,7 @@
 # Journal des versions
 
 
-## Non publié
+## 1.2.1 — 12 décembre 2026
 
 - Le moteur de téléchargement (yt-dlp, Python, FFmpeg) ne démarre plus à chaque lancement de l’application : afficher sa version lit seulement la préférence enregistrée. Il démarre à la première analyse, au premier téléchargement, à la première modification de fichier ou à une mise à jour.
 
