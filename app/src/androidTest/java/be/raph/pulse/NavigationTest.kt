@@ -16,11 +16,18 @@ import kotlinx.coroutines.flow.first
 @RunWith(AndroidJUnit4::class)
 class NavigationTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
-    @Test fun spotifyHelpKeepsThePlaylistLink() {
+    @Test fun spotifyHelpKeepsThePlaylistLink() =
+        checkPlaylistHelp("https://open.spotify.com/playlist/0123456789ABCDEFGHIJKL")
+
+    @Test fun deezerHelpKeepsThePlaylistLink() =
+        checkPlaylistHelp("https://www.deezer.com/fr/playlist/908622995")
+
+    private fun checkPlaylistHelp(url: String) {
         compose.onNodeWithText("Importer").performClick()
-        val url = "https://open.spotify.com/playlist/0123456789ABCDEFGHIJKL"
         compose.onNode(hasSetTextAction()).performTextReplacement(url)
-        compose.onNodeWithText("Partager une playlist Spotify").performScrollTo().performClick()
+        compose.onNodeWithText("Partager une playlist Spotify ou Deezer").performScrollTo().performClick()
+        compose.onNodeWithText("Depuis Deezer").assertIsDisplayed()
+        compose.onNodeWithText("Depuis Spotify").assertExists()
         compose.onNodeWithText("Partage direct").assertExists()
         compose.onNodeWithText("Copier et coller").assertExists()
         compose.onNodeWithText("Version ordinateur", substring = true).performScrollTo().assertIsDisplayed()

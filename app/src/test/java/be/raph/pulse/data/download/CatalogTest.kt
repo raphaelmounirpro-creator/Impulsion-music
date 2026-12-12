@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CatalogTest {
+    @Test fun deezerPlaylistLinksWorkInSharedTextAndShortLinkRedirects() {
+        val playlist = ImportLink.Deezer(CatalogKind.PLAYLIST, "908622995")
+        val url = "https://www.deezer.com/fr/playlist/908622995?utm_source=share"
+        assertEquals(playlist, parseImportLink("Écoute cette playlist sur Deezer !\n$url"))
+        assertEquals(playlist, parseImportLink("https://deezer.com/playlist/908622995"))
+        assertEquals(playlist, resolveCatalogTarget(url, ""))
+        assertEquals(playlist, resolveCatalogTarget("https://link.deezer.com/s/example", """<link rel="canonical" href="$url">"""))
+        assertEquals(ImportLink.Deezer(CatalogKind.TRACK, "908622995"), parseImportLink(url.replace("/playlist/", "/track/")))
+    }
+
     @Test fun playlistSharingKeepsThePlaylistInsteadOfOneTrack() {
         val playlist = ImportLink.Spotify(CatalogKind.PLAYLIST, "0123456789ABCDEFGHIJKL")
         val url = "https://open.spotify.com/intl-fr/playlist/${playlist.id}?si=share"

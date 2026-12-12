@@ -52,8 +52,8 @@ fun ImportScreen(model: ImportViewModel, library: List<Track>, snackbar: Snackba
     val updating by model.updating.collectAsStateWithLifecycle()
     val progress by model.progress.collectAsStateWithLifecycle()
     var estimate by remember { mutableStateOf<SpaceEstimate?>(null) }
-    var showSpotifyHelp by rememberSaveable { mutableStateOf(false) }
-    if (showSpotifyHelp) SpotifyPlaylistHelp { showSpotifyHelp = false }
+    var showPlaylistHelp by rememberSaveable { mutableStateOf(false) }
+    if (showPlaylistHelp) PlaylistHelp { showPlaylistHelp = false }
     val listPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { model.importList(it, library) } }
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -107,7 +107,7 @@ fun ImportScreen(model: ImportViewModel, library: List<Track>, snackbar: Snackba
                         "Collez ou partagez un lien YouTube, YouTube Music, SoundCloud ou Bandcamp. Pour Spotify et Deezer, choisissez un artiste, un titre, un album ou une playlist.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton(onClick = { showSpotifyHelp = true }) { Text("Partager une playlist Spotify") }
+                    TextButton(onClick = { showPlaylistHelp = true }) { Text("Partager une playlist Spotify ou Deezer") }
                     OutlinedTextField(
                         value = link, onValueChange = { model.link.value = it },
                         modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Lien") },
@@ -214,20 +214,23 @@ fun ImportScreen(model: ImportViewModel, library: List<Track>, snackbar: Snackba
 }
 
 @Composable
-private fun SpotifyPlaylistHelp(close: () -> Unit) {
+private fun PlaylistHelp(close: () -> Unit) {
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("Depuis Spotify") },
+        title = { Text("Partager une playlist") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Gardez Spotify installé. Ouvrez la playlist et touchez les trois points en haut de la liste, puis Partager.")
+                Text("Depuis Deezer", style = MaterialTheme.typography.titleSmall)
+                Text("Ouvrez la playlist. Touchez l’icône de partage ou les trois points à côté du nom de la playlist, puis Partager.")
+                Text("Depuis Spotify", style = MaterialTheme.typography.titleSmall)
+                Text("Ouvrez la playlist et touchez les trois points en haut de la liste, puis Partager.")
                 Text("Partage direct", style = MaterialTheme.typography.titleSmall)
-                Text("Choisissez Impulsion Music si elle apparaît dans le menu de partage, puis touchez Analyser.")
+                Text("Dans le menu de partage, ouvrez Plus si nécessaire. Choisissez Impulsion Music, puis touchez Analyser.")
                 Text("Copier et coller", style = MaterialTheme.typography.titleSmall)
-                Text("Dans Spotify, choisissez Copier le lien. Revenez dans Importer et touchez Coller, puis Analyser.")
+                Text("Si Impulsion Music n’apparaît pas, choisissez Copier le lien. Revenez dans Importer et touchez Coller, puis Analyser.")
                 Text("Avec Chrome", style = MaterialTheme.typography.titleSmall)
-                Text("Saisissez open.spotify.com dans Chrome. Dans le menu ⋮, activez Version ordinateur. Ouvrez la playlist et copiez son adresse.")
-                Text("Le lien d’une playlist contient /playlist/. Une fiche /artist/ donne seulement les titres populaires. La liste doit être accessible sans connexion à Spotify.")
+                Text("Saisissez deezer.com ou open.spotify.com. Si nécessaire, activez ⋮ → Version ordinateur. Ouvrez la playlist et copiez son adresse.")
+                Text("Gardez votre application installée. Utilisez une playlist publique. Le lien complet contient /playlist/. Un lien /track/ ne partage qu’un titre.")
             }
         },
         confirmButton = { TextButton(onClick = close) { Text("Fermer") } },
