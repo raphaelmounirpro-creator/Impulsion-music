@@ -4,7 +4,7 @@ Application Android qui réunit **Pulse Music** (lecteur hors ligne) et **AudioF
 
 Gratuite, sans publicité, sans compte et sans collecte de données. La lecture fonctionne entièrement hors ligne.
 
-**Impulsion Music 1.3.2** · [Guide des playlists Spotify](docs/PLAYLIST_SPOTIFY.md) · [Nouveautés](CHANGELOG.md)
+**Impulsion Music 1.3.3** · [Guide Deezer](docs/PLAYLIST_DEEZER.md) · [Guide Spotify](docs/PLAYLIST_SPOTIFY.md) · [Nouveautés](CHANGELOG.md)
 
 ## En bref
 
@@ -12,14 +12,16 @@ Gratuite, sans publicité, sans compte et sans collecte de données. La lecture 
 - **Importer** de l’audio à partir d’un lien (YouTube, SoundCloud, Bandcamp…) ou sélectionner les titres d’un artiste, d’un album ou d’une playlist Deezer ou Spotify, en MP3, M4A, Opus ou FLAC.
 - **Modifier** le titre, l’artiste et la pochette d’un fichier, ou le **convertir** dans un autre format, sans réseau.
 
-## Importer une playlist Spotify
+## Importer une playlist Deezer ou Spotify
 
-Gardez Spotify installé. Ouvrez la playlist et touchez **les trois points en haut de la liste → Partager**.
+Gardez votre application installée. Ouvrez la playlist et utilisez son menu de partage.
 
-- Si **Impulsion Music** apparaît, choisissez-la puis touchez **Analyser**.
-- Sinon, choisissez **Copier le lien** dans Spotify, puis **Importer → Coller → Analyser** dans Impulsion Music.
+- **[Depuis Deezer](docs/PLAYLIST_DEEZER.md)**, touchez l’icône de partage de la playlist ou les trois points près de son nom, puis **Partager**.
+- **[Depuis Spotify](docs/PLAYLIST_SPOTIFY.md)**, touchez les trois points en haut de la liste, puis **Partager**.
 
-Le menu d’un morceau partage uniquement ce titre. Pour la liste entière, cherchez `/playlist/` dans l’adresse. [Guide détaillé et solution de secours avec Chrome en version ordinateur](docs/PLAYLIST_SPOTIFY.md).
+Choisissez **Impulsion Music** si elle apparaît, puis touchez **Analyser**. Sinon, choisissez **Copier le lien**, puis **Importer → Coller → Analyser** dans Impulsion Music.
+
+Le menu d’un morceau partage uniquement ce titre. Pour la liste entière, cherchez `/playlist/` dans l’adresse complète. Les deux guides expliquent aussi comment utiliser Chrome en version ordinateur.
 
 ## Installer
 
@@ -27,15 +29,15 @@ Android 8.0 ou plus récent.
 
 1. Depuis votre téléphone, téléchargez l’APK qui correspond à votre appareil :
 
-### [⬇️ Télécharger pour téléphone (arm64-v8a)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.3.2/Impulsion-Music-1.3.2-arm64-v8a.apk)
+### [⬇️ Télécharger pour téléphone (arm64-v8a)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.3.3/Impulsion-Music-1.3.3-arm64-v8a.apk)
 
    Convient à presque tous les téléphones sortis depuis 2017. **En cas de doute, prenez celui-ci.**
 
    Autres versions, seulement si celle du dessus ne s’installe pas :
-   - [⬇️ Ancien téléphone 32 bits (armeabi-v7a)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.3.2/Impulsion-Music-1.3.2-armeabi-v7a.apk)
-   - [⬇️ Émulateur PC, BlueStacks ou Android Studio (x86_64)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.3.2/Impulsion-Music-1.3.2-x86_64.apk)
+   - [⬇️ Ancien téléphone 32 bits (armeabi-v7a)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.3.3/Impulsion-Music-1.3.3-armeabi-v7a.apk)
+   - [⬇️ Émulateur PC, BlueStacks ou Android Studio (x86_64)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.3.3/Impulsion-Music-1.3.3-x86_64.apk)
 
-   Si vous utilisez déjà Impulsion Music, terminez vos imports et installez la 1.3.2 par-dessus la version précédente, sans désinstallation.
+   Si vous utilisez déjà Impulsion Music, terminez vos imports et installez la 1.3.3 par-dessus la version précédente, sans désinstallation.
 
    Toutes les versions : page [Releases](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases).
 2. Ouvrez le fichier téléchargé. Android demande d’autoriser l’installation depuis votre navigateur ou votre gestionnaire de fichiers : acceptez pour cette application uniquement.

@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.3.3 — 12 décembre 2026
+
+- Dans **Importer → Partager une playlist Spotify ou Deezer**, retrouvez les étapes propres à Deezer, le partage direct, le copier-coller et la méthode avec Chrome.
+- Le [guide Deezer](docs/PLAYLIST_DEEZER.md) explique aussi les liens courts, les playlists privées et la limite de 2 000 entrées.
+
 ## 1.3.2 — 12 décembre 2026
 
 - Dans **Importer**, ouvrez **Partager une playlist Spotify** pour voir le partage direct, la copie du lien et la solution avec Chrome en version ordinateur. Le lien reste dans le champ quand vous fermez l’aide.
