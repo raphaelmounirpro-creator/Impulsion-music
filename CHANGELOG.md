@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 1.3.2 — 12 décembre 2026
+
+- Dans **Importer**, ouvrez **Partager une playlist Spotify** pour voir le partage direct, la copie du lien et la solution avec Chrome en version ordinateur. Le lien reste dans le champ quand vous fermez l’aide.
+- [Guide pas à pas](docs/PLAYLIST_SPOTIFY.md) pour distinguer playlist, artiste et morceau et comprendre les limites des listes privées ou longues.
+- Cette version réunit aussi les correctifs locaux des versions 1.3.0 et 1.3.1.
+
 ## 1.3.1 — 12 décembre 2026 · locale
 
 - L’importeur reconnaît les fiches artistes Spotify, dont les liens français `/intl-fr/artist/…`, et les fiches artistes Deezer. Il présente les titres populaires du catalogue public en conservant les artistes crédités sur chaque morceau.

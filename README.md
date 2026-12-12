@@ -4,7 +4,7 @@ Application Android qui réunit **Pulse Music** (lecteur hors ligne) et **AudioF
 
 Gratuite, sans publicité, sans compte et sans collecte de données. La lecture fonctionne entièrement hors ligne.
 
-**Version de travail 1.3.1** · [Import des fiches artistes](CHANGELOG.md) et [validation des protections de la 1.3.0](docs/VALIDATION_1.3.0.md). Les liens de téléchargement ci-dessous restent ceux de la version publiée 1.2.1.
+**Impulsion Music 1.3.2** · [Guide des playlists Spotify](docs/PLAYLIST_SPOTIFY.md) · [Nouveautés](CHANGELOG.md)
 
 ## En bref
 
@@ -12,21 +12,30 @@ Gratuite, sans publicité, sans compte et sans collecte de données. La lecture 
 - **Importer** de l’audio à partir d’un lien (YouTube, SoundCloud, Bandcamp…) ou sélectionner les titres d’un artiste, d’un album ou d’une playlist Deezer ou Spotify, en MP3, M4A, Opus ou FLAC.
 - **Modifier** le titre, l’artiste et la pochette d’un fichier, ou le **convertir** dans un autre format, sans réseau.
 
+## Importer une playlist Spotify
+
+Gardez Spotify installé. Ouvrez la playlist et touchez **les trois points en haut de la liste → Partager**.
+
+- Si **Impulsion Music** apparaît, choisissez-la puis touchez **Analyser**.
+- Sinon, choisissez **Copier le lien** dans Spotify, puis **Importer → Coller → Analyser** dans Impulsion Music.
+
+Le menu d’un morceau partage uniquement ce titre. Pour la liste entière, cherchez `/playlist/` dans l’adresse. [Guide détaillé et solution de secours avec Chrome en version ordinateur](docs/PLAYLIST_SPOTIFY.md).
+
 ## Installer
 
 Android 8.0 ou plus récent.
 
 1. Depuis votre téléphone, téléchargez l’APK qui correspond à votre appareil :
 
-### [⬇️ Télécharger pour téléphone (arm64-v8a, 55 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.2.1/Impulsion-Music-1.2.1-arm64-v8a.apk)
+### [⬇️ Télécharger pour téléphone (arm64-v8a)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.3.2/Impulsion-Music-1.3.2-arm64-v8a.apk)
 
    Convient à presque tous les téléphones sortis depuis 2017. **En cas de doute, prenez celui-ci.**
 
    Autres versions, seulement si celle du dessus ne s’installe pas :
-   - [⬇️ Ancien téléphone 32 bits (armeabi-v7a, 48 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.2.1/Impulsion-Music-1.2.1-armeabi-v7a.apk)
-   - [⬇️ Émulateur PC : BlueStacks, Android Studio (x86_64, 57 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.2.1/Impulsion-Music-1.2.1-x86_64.apk)
+   - [⬇️ Ancien téléphone 32 bits (armeabi-v7a)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.3.2/Impulsion-Music-1.3.2-armeabi-v7a.apk)
+   - [⬇️ Émulateur PC, BlueStacks ou Android Studio (x86_64)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.3.2/Impulsion-Music-1.3.2-x86_64.apk)
 
-   Vous avez déjà la 1.0, la 1.1 ou la 1.2 : installez la 1.2.1 par-dessus, sans désinstaller. La signature est la même ; favoris, playlists et écoutes sont conservés.
+   Si vous utilisez déjà Impulsion Music, terminez vos imports et installez la 1.3.2 par-dessus la version précédente, sans désinstallation.
 
    Toutes les versions : page [Releases](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases).
 2. Ouvrez le fichier téléchargé. Android demande d’autoriser l’installation depuis votre navigateur ou votre gestionnaire de fichiers : acceptez pour cette application uniquement.
@@ -51,7 +60,7 @@ Impulsion Music est un outil. Vous êtes responsable de ce que vous en faites. N
 - Coller un lien ou utiliser **Partager → Impulsion Music** depuis YouTube, YouTube Music, SoundCloud, Bandcamp ou tout site pris en charge par yt-dlp. Un lien partagé remplit seulement le champ : l’analyse commence quand vous touchez **Analyser**. Seuls les liens `https://` sont acceptés. Les playlists et chaînes sont listées (2 000 entrées maximum).
 - **Artiste Spotify ou Deezer** — Dans Importer, collez le lien de la fiche artiste et touchez **Analyser**. Impulsion présente les titres populaires fournis par la page publique Spotify ou les dix premiers titres proposés par Deezer. Cette sélection peut être incomplète. Pour une sortie précise, utilisez le lien de son album ou du titre. L’analyse seule ne télécharge aucun fichier audio.
 - **Titres, albums et playlists** — Impulsion lit les catalogues publics Deezer et Spotify sans compte. Lors du téléchargement, il compare le titre, l’artiste et la durée de chaque source avec le catalogue. La tolérance est de 2 secondes avec ISRC et de 5 secondes sans ISRC. Il peut essayer jusqu’à 8 sources compatibles.
-- Playlists Spotify de plus de 100 titres : comme AudioForge, Impulsion lit la liste complète (5 000 titres maximum) dans le lecteur web public Spotify, ouvert dans une vue cachée, sans compte. La lecture peut prendre plusieurs minutes. Si elle échoue, les 100 premiers titres restent listés.
+- Pour les playlists Spotify de 100 titres ou plus, Impulsion tente de récupérer la suite dans le lecteur web public, jusqu’à 5 000 titres. La lecture peut prendre plusieurs minutes et rester partielle. Si elle échoue, les 100 premiers titres restent listés.
 - **Importer une liste TXT ou M3U** : un rapport texte avec un lien par ligne, ou une playlist M3U/M3U8 en UTF-8 (2 000 liens maximum). Chaque lien est analysé et ses titres sont réunis dans une seule liste. Les commentaires, les chemins locaux et les flux HLS sont ignorés.
 - Les titres déjà présents sont décochés : même titre et même artiste, ou même **ISRC** qu’un fichier déjà téléchargé par Impulsion, toujours présent et de même durée (±2 s). Les ISRC proviennent de Deezer, sont écrits dans le fichier et sont conservés localement (`isrc-index.json`).
 - À partir de 20 titres, Impulsion affiche la taille estimée des fichiers et l’espace libre avant de lancer le lot.
@@ -126,7 +135,7 @@ Pour les tests complets, utiliser un émulateur dédié. Après `.\scripts\build
 - Un fichier modifié par une autre application change d’empreinte et perd ses favoris dans Impulsion, comme avant. Seules les modifications faites par Impulsion conservent l’identité.
 - Empreinte rapide (1.2) : un fichier nouveau ou modifié est reconnu par sa taille, son premier et son dernier Mio, sans être lu en entier. Deux fichiers qui ne différeraient qu’au milieu auraient la même empreinte rapide. Dans ce cas, et pour retrouver une piste créée avant la 1.2, le SHA-256 complet est calculé, une seule fois par fichier. Une actualisation complète d’une bibliothèque créée avant la 1.2 relit donc encore les fichiers concernés une fois.
 - Mise à jour de yt-dlp : la somme SHA-256 vient de la même page GitHub que le fichier. Elle protège contre un téléchargement corrompu ou modifié en route, pas contre une publication compromise chez yt-dlp (pas de signature vérifiée).
-- La version de travail 1.3.0 utilise FFmpeg 8.1.2 sur arm64-v8a et x86_64. L’ancien APK armeabi-v7a et les APK 1.2.1 utilisent encore FFmpeg 7.1.1. N’importez que des fichiers de confiance. Voir [la provenance et les empreintes des archives natives](app/src/main/assets/licenses/FFmpeg-Impulsion.md).
+- Depuis la 1.3.0, Impulsion utilise FFmpeg 8.1.2 sur arm64-v8a et x86_64. Le paquet armeabi-v7a utilise encore FFmpeg 7.1.1. N’importez que des fichiers de confiance. Voir [la provenance et les empreintes des archives natives](app/src/main/assets/licenses/FFmpeg-Impulsion.md).
 - Les APK sont signés avec une clé de développement locale, pas par Google Play. Ils ne sont pas distribués sur le Play Store, ce qui n’est pas un objectif du projet.
 - YouTube peut refuser les requêtes d’un appareil (« Please sign in »). Mettre à jour le moteur règle généralement ce problème.
 - Licences : youtubedl-android (GPL-3.0), yt-dlp (Unlicense), FFmpeg (GPL). L’APK combiné relève donc de la GPL-3.0 (texte : [COPYING](COPYING)) ; le code Pulse Music reste sous MIT ([LICENSE](LICENSE)). Notices complètes : [docs/RUNTIME_LICENSES.md](docs/RUNTIME_LICENSES.md), aussi incluses dans l’APK (`assets/licenses/`).
