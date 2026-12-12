@@ -16,13 +16,15 @@ Android 8.0 ou plus récent.
 
 1. Depuis votre téléphone, téléchargez l’APK qui correspond à votre appareil :
 
-### [⬇️ Télécharger pour téléphone (arm64-v8a, 68 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.1/Impulsion-Music-1.1.0-arm64-v8a-debug.apk)
+### [⬇️ Télécharger pour téléphone (arm64-v8a, 55 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.2/Impulsion-Music-1.2.0-arm64-v8a.apk)
 
    Convient à presque tous les téléphones sortis depuis 2017. **En cas de doute, prenez celui-ci.**
 
    Autres versions, seulement si celle du dessus ne s’installe pas :
-   - [⬇️ Ancien téléphone 32 bits (armeabi-v7a, 61 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.1/Impulsion-Music-1.1.0-armeabi-v7a-debug.apk)
-   - [⬇️ Émulateur PC : BlueStacks, Android Studio (x86_64, 71 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.1/Impulsion-Music-1.1.0-x86_64-debug.apk)
+   - [⬇️ Ancien téléphone 32 bits (armeabi-v7a, 48 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.2/Impulsion-Music-1.2.0-armeabi-v7a.apk)
+   - [⬇️ Émulateur PC : BlueStacks, Android Studio (x86_64, 57 Mo)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.2/Impulsion-Music-1.2.0-x86_64.apk)
+
+   Vous avez déjà la 1.0 ou la 1.1 : installez la 1.2 par-dessus, sans désinstaller. La signature est la même ; favoris, playlists et écoutes sont conservés.
 
    Toutes les versions : page [Releases](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases).
 2. Ouvrez le fichier téléchargé. Android demande d’autoriser l’installation depuis votre navigateur ou votre gestionnaire de fichiers : acceptez pour cette application uniquement.
@@ -36,10 +38,15 @@ Impulsion Music est un outil. Vous êtes responsable de ce que vous en faites. N
 
 ## Fonctions
 
-**Lecteur (Pulse Music, inchangé)** : bibliothèque MediaStore, albums, artistes, favoris, playlists, humeurs, recherche sans accents, file d’attente, lecteur vinyle, égaliseur (Paramètres → Égaliseur), minuterie, statistiques, import/export M3U8, sauvegarde, MusicBrainz facultatif. Détails : [docs/README-PULSE.md](docs/README-PULSE.md).
+**Lecteur (Pulse Music)** : bibliothèque MediaStore, albums, artistes, favoris, playlists, humeurs, recherche sans accents, file d’attente, lecteur vinyle, égaliseur (Paramètres → Égaliseur), minuterie, statistiques, import/export M3U8, sauvegarde. Détails : [docs/README-PULSE.md](docs/README-PULSE.md).
+
+**Métadonnées musicales** :
+- **Paramètres → Métadonnées musicales** : recherche automatique après une actualisation, pochettes automatiques, Wi-Fi uniquement, « Compléter les infos manquantes », « Analyser toute la bibliothèque », propositions à accepter ou refuser, taille et vidage du cache des pochettes.
+- Dans le menu **⋮** d’un titre : **Modifier les informations affichées** (titre, artiste, album, artiste de l’album, genre, année, ou retour aux valeurs du fichier) et **Changer la pochette** (image du téléphone ou recherche en ligne). Ces corrections restent dans Impulsion, sans toucher au fichier, et survivent aux actualisations.
+- La recherche en ligne interroge MusicBrainz et Cover Art Archive, gratuits et sans clé. Elle n’envoie que le titre, l’artiste et l’album, et seulement si vous la lancez ou l’activez. Elle n’est jamais requise pour la lecture.
 
 **Importer (repris d’AudioForge)**, nouvel onglet de la barre de navigation :
-- Coller un lien ou utiliser **Partager → Impulsion Music** depuis YouTube, YouTube Music, SoundCloud, Bandcamp ou tout site pris en charge par yt-dlp. Les playlists et chaînes sont listées (2 000 entrées maximum).
+- Coller un lien ou utiliser **Partager → Impulsion Music** depuis YouTube, YouTube Music, SoundCloud, Bandcamp ou tout site pris en charge par yt-dlp. Un lien partagé remplit seulement le champ : l’analyse commence quand vous touchez **Analyser**. Seuls les liens `https://` sont acceptés. Les playlists et chaînes sont listées (2 000 entrées maximum).
 - Titres, albums et playlists **Deezer** (API publique, 2 000 titres maximum) et **Spotify**, sans compte. Pour chaque titre, Impulsion cherche une source, vérifie titre, artiste et durée (±20 s, préférence aux chaînes officielles et « - Topic », rejet des live, covers, remix…) et essaie jusqu’à 8 sources.
 - Playlists Spotify de plus de 100 titres : comme AudioForge, Impulsion lit la liste complète (5 000 titres maximum) dans le lecteur web public Spotify, ouvert dans une vue cachée, sans compte. La lecture peut prendre plusieurs minutes. Si elle échoue, les 100 premiers titres restent listés.
 - **Importer une liste TXT ou M3U** : un rapport texte avec un lien par ligne, ou une playlist M3U/M3U8 en UTF-8 (2 000 liens maximum). Chaque lien est analysé et ses titres sont réunis dans une seule liste. Les commentaires, les chemins locaux et les flux HLS sont ignorés.
@@ -48,7 +55,7 @@ Impulsion Music est un outil. Vous êtes responsable de ce que vous en faites. N
 - Formats MP3, M4A (AAC), Opus et FLAC, meilleure qualité disponible. Titre, artiste et album sont écrits dans le fichier ; pochette carrée pour MP3 et M4A.
 - File de téléchargement avec progression, annulation, nouvel essai, notification. Elle continue écran éteint.
 - Fichiers enregistrés dans `Musique/Impulsion`, ajoutés automatiquement à la bibliothèque.
-- Le moteur yt-dlp se met à jour automatiquement une fois par jour au premier usage, ou avec **Mettre à jour**.
+- Le moteur yt-dlp se met à jour uniquement quand vous touchez **Mettre à jour**. La nouvelle version n’est installée que si sa somme SHA-256 correspond à celle publiée par yt-dlp (`SHA2-256SUMS`) ; sinon le moteur actuel est conservé.
 
 Téléchargez uniquement des contenus que vous avez le droit d’enregistrer.
 
@@ -64,6 +71,23 @@ Téléchargez uniquement des contenus que vous avez le droit d’enregistrer.
 ```
 
 Le script utilise le JDK 17, le SDK Android et Gradle 8.13 déjà présents dans `Desktop\Sport\.tools`. APK produits : `app/build/outputs/apk/debug/app-<architecture>-debug.apk`.
+
+APK publiés (non débogables, réduits par R8, signés avec la clé des versions précédentes) :
+
+```powershell
+.\scripts\build.ps1 -Tasks testReleaseUnitTest,lintRelease,assembleRelease
+```
+
+Résultat : `app/build/outputs/apk/release/app-<architecture>-release.apk`. Ne pas définir `PULSE_RELEASE_*` pour ces APK : la clé de production produirait des APK incapables de mettre à jour ceux déjà installés (voir [docs/PRODUCTION.md](docs/PRODUCTION.md)).
+
+Tests sur un appareil ou un émulateur connecté : `.\scripts\build.ps1 -Tasks connectedDebugAndroidTest`.
+
+## Vérifications du 12/12/2026 (version 1.2.0)
+
+- 97 tests unitaires et 40 tests Android (émulateur Android 11 x86_64) réussis. Lint debug et release réussis.
+- Nouveaux tests Android : réécriture d’un fichier et restauration de l’original après interruption (`FileRewriteTest`), file de téléchargement avec le vrai yt-dlp sans réseau (`DownloadQueueTest`), écran d’import (`ImportViewModelTest`), écrans des métadonnées (`MetadataTest`), migration 5 → 6 et empreinte rapide sur de vrais fichiers MediaStore (`QuickFingerprintTest`, `LibraryBackupTest`).
+- Mise à jour réelle sur l’émulateur : la 1.1.0 publiée, avec un titre indexé, un favori et une playlist, a été remplacée par l’APK release 1.2.0 installé par-dessus. Pas de plantage. Le titre, le favori et la playlist sont conservés. Avec R8, le moteur démarre, la mise à jour vérifiée de yt-dlp a installé la 2026.12.06 et l’analyse d’un lien YouTube (court-métrage Blender, CC-BY) a réussi.
+- Pas encore testé : la release sur un vrai téléphone ARM, Android 8–10, un téléchargement complet avec l’APK release.
 
 ## Vérifications du 11/12/2026 (import complet)
 
@@ -88,5 +112,9 @@ Le script utilise le JDK 17, le SDK Android et Gradle 8.13 déjà présents dans
 - ISRC : contrairement à AudioForge sous Windows, Impulsion ne lit pas les ISRC des fichiers qu’il n’a pas téléchargés. Il n’interroge pas non plus Songlink, et les titres Spotify n’ont donc pas d’ISRC : pour eux, la correspondance se fait par titre et artiste.
 - La lecture complète Spotify dépend de la page publique de Spotify, qui peut changer, et d’une WebView Android à jour.
 - Un fichier modifié par une autre application change d’empreinte et perd ses favoris dans Impulsion, comme avant. Seules les modifications faites par Impulsion conservent l’identité.
+- Empreinte rapide (1.2) : un fichier nouveau ou modifié est reconnu par sa taille, son premier et son dernier Mio, sans être lu en entier. Deux fichiers qui ne différeraient qu’au milieu auraient la même empreinte rapide. Dans ce cas, et pour retrouver une piste créée avant la 1.2, le SHA-256 complet est calculé, une seule fois par fichier. Une actualisation complète d’une bibliothèque créée avant la 1.2 relit donc encore les fichiers concernés une fois.
+- Mise à jour de yt-dlp : la somme SHA-256 vient de la même page GitHub que le fichier. Elle protège contre un téléchargement corrompu ou modifié en route, pas contre une publication compromise chez yt-dlp (pas de signature vérifiée).
+- FFmpeg intégré : youtubedl-android 0.18.1, la dernière version disponible, embarque FFmpeg 7.1.1. Des failles corrigées dans FFmpeg 7.1.2 le concernent (dont CVE-2025-1373, CVE-2025-1594, CVE-2025-9951, CVE-2025-59732), surtout lors du décodage de fichiers piégés. Impulsion n’utilise FFmpeg que sur les fichiers que vous téléchargez, modifiez ou convertissez. N’importez que depuis des sources de confiance, en attendant une version corrigée de la bibliothèque.
+- Les APK sont signés avec une clé de développement locale, pas par Google Play. Ils ne sont pas distribués sur le Play Store, ce qui n’est pas un objectif du projet.
 - YouTube peut refuser les requêtes d’un appareil (« Please sign in »). Mettre à jour le moteur règle généralement ce problème.
 - Licences : youtubedl-android (GPL-3.0), yt-dlp (Unlicense), FFmpeg (GPL). L’APK combiné relève donc de la GPL-3.0 (texte : [COPYING](COPYING)) ; le code Pulse Music reste sous MIT ([LICENSE](LICENSE)). Notices complètes : [docs/RUNTIME_LICENSES.md](docs/RUNTIME_LICENSES.md), aussi incluses dans l’APK (`assets/licenses/`).

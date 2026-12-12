@@ -1,7 +1,17 @@
 # Journal des versions
 
 
-## Non publié — 11 décembre 2026
+## 1.2.0 — 12 décembre 2026
+
+- APK publiés en variante release : non débogables, réduits par R8 (55 Mo au lieu de 68 pour arm64), signés avec la même clé que la 1.0 et la 1.1, donc installables par-dessus sans perte de données.
+- Métadonnées musicales accessibles : section Paramètres → Métadonnées musicales, et « Modifier les informations affichées » / « Changer la pochette » dans le menu d’un titre. La recherche automatique, si elle est activée, part après une actualisation.
+- Empreinte rapide des fichiers (taille, premier et dernier Mio) : au premier scan et après une modification, un fichier n’est plus lu en entier, mais 2 Mio au plus. Migration Room 5 → 6 sans réécrire d’empreinte. Les identités, favoris, playlists, sauvegardes antérieures et doublons restent reconnus grâce au SHA-256 complet conservé.
+- Sécurité réseau : mise à jour de yt-dlp seulement à la demande et vérifiée par sa somme SHA-256 publiée ; liens `https://` uniquement ; un lien partagé n’est plus analysé sans accord ; réponses des catalogues limitées en taille ; cookies et stockage de la vue Spotify effacés après usage ; journaux FFmpeg et yt-dlp absents des versions publiées.
+- Fiabilité : file de téléchargement et index ISRC écrits de façon atomique ; annulation de la recherche de sources.
+- Dépendances mises à jour (Compose, Room 2.8.5, Media3 1.11.1, WorkManager 2.12, coroutines 1.11…), licences réinventoriées.
+- Nouveaux tests Android : réécriture et restauration des fichiers, file de téléchargement, écran d’import, métadonnées, empreinte rapide et migration.
+
+## 1.1.0 — 11 décembre 2026
 
 - Outils de fichiers repris d’AudioForge, dans le menu d’un titre : modification du titre, de l’artiste, de l’album et de la pochette directement dans le fichier, sans réencodage, avec accord Android ; conversion en MP3, M4A, Opus ou FLAC vers Musique/Impulsion.
 - L’identité d’un titre modifié par Impulsion est conservée (nouvelle empreinte adoptée), avec ses favoris, playlists, humeurs et écoutes. Aucune migration Room.

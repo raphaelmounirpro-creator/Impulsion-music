@@ -36,9 +36,11 @@ Ce script demande un mot de passe de récupération, puis exporte la même clé 
 
 Pour reconstruire sur un autre système, configurer `PULSE_RELEASE_KEYSTORE`, `PULSE_RELEASE_STORE_PASSWORD`, `PULSE_RELEASE_KEY_ALIAS` et éventuellement `PULSE_RELEASE_KEY_PASSWORD`, puis exécuter `assembleRelease`. Ne jamais écrire leurs valeurs dans un fichier versionné, une ligne de commande journalisée ou le README.
 
-## Clé des APK debug publiés (Impulsion Music)
+## Clé des APK publiés (Impulsion Music)
 
-Les APK de la release GitHub v1.0.0 sont signés avec `.tools/android-user/debug.keystore` (empreinte SHA-256 du certificat : `e8de99cd466a9959faa1d6f95a1f828110bb058049e4c5cead6cbdff96e1062e`). `app/build.gradle.kts` utilise toujours cette clé pour les builds debug et refuse de compiler en local si elle manque (la CI GitHub, jamais publiée, utilise la clé par défaut). Une autre clé empêcherait les utilisateurs de mettre à jour l’app sans la désinstaller, donc sans perdre leurs données. Ce fichier n’est pas versionné : en garder une copie hors de ce PC.
+Les APK des releases GitHub v1.0 et v1.1 (variante debug) et v1.2 (variante release) sont signés avec `.tools/android-user/debug.keystore` (empreinte SHA-256 du certificat : `e8de99cd466a9959faa1d6f95a1f828110bb058049e4c5cead6cbdff96e1062e`). `app/build.gradle.kts` utilise cette clé pour les builds debug et, sans `PULSE_RELEASE_*`, pour les builds release : la 1.2 s’installe ainsi par-dessus la 1.1 en conservant les données. Les builds release restent non débogables et réduits par R8. L’absence de la clé fait échouer la compilation locale (la CI GitHub, jamais publiée, utilise la clé par défaut). Une autre clé empêcherait les utilisateurs de mettre à jour l’app sans la désinstaller, donc sans perdre leurs données. Ce fichier n’est pas versionné : en garder une copie hors de ce PC.
+
+`scripts/build-release.ps1` signe avec la clé de production `pulse-release.jks` (identifiant historique Pulse Music). Ne pas l’utiliser pour les APK Impulsion publiés : Android refuserait de mettre à jour les versions déjà installées. Changer de clé exigerait une sauvegarde, une désinstallation puis une restauration, à annoncer clairement aux utilisateurs.
 
 ## Passage depuis l’APK debug
 
