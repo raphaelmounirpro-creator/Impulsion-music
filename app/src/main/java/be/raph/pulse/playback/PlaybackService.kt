@@ -231,7 +231,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun createSession(): MediaLibrarySession {
         val activity = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return MediaLibrarySession.Builder(this, player, PlaybackLibraryCallback(app.diagnostics, applicationInfo.uid))
+        return MediaLibrarySession.Builder(this, player, PlaybackLibraryCallback(app, scope))
             .setSessionActivity(activity)
             .build()
     }
@@ -276,6 +276,8 @@ class PlaybackService : MediaLibraryService() {
 fun mediaItem(track: Track): MediaItem = MediaItem.Builder().setMediaId(track.trackId).setUri(track.contentUri)
     .setMediaMetadata(
         MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album)
+            .setIsBrowsable(false).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+            .setDurationMs(track.durationMs.takeIf { it > 0 })
             .setArtworkUri(track.coverPath?.let { android.net.Uri.fromFile(java.io.File(it)) } ?: track.artworkUri?.let(android.net.Uri::parse))
             .setTrackNumber(track.trackNumber.takeIf { it > 0 })
             .setDiscNumber(track.discNumber.takeIf { it > 0 })

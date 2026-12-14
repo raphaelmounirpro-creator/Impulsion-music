@@ -2,11 +2,13 @@ package be.raph.pulse
 
 import android.Manifest
 import android.app.Activity
+import android.app.SearchManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -31,11 +33,12 @@ import be.raph.pulse.feature.settings.SettingsViewModel
 import be.raph.pulse.navigation.PulseNavigation
 
 class MainActivity : ComponentActivity() {
+    private var playbackRequest by mutableStateOf<Intent?>(null)
     private val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) receiveShare(intent)
+        if (savedInstanceState == null) receiveIntent(intent)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent {
             PulseTheme {
@@ -58,6 +61,12 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 var allowed by remember { mutableStateOf(granted()) }
+                LaunchedEffect(playbackRequest) {
+                    val request = playbackRequest ?: return@LaunchedEffect
+                    playbackRequest = null
+                    if (granted()) model.playFromSearch(request.getStringExtra(SearchManager.QUERY).orEmpty().trim().take(256))
+                    else model.error.value = "Autorisez l’accès à la musique avant de relancer la recherche."
+                }
                 // Once Android stops showing the request, only the app settings can grant access.
                 var deniedPermanently by rememberSaveable { mutableStateOf(false) }
                 val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { result ->
@@ -88,10 +97,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        receiveShare(intent)
+        receiveIntent(intent)
     }
 
-    private fun receiveShare(intent: Intent?) {
+    private fun receiveIntent(intent: Intent?) {
+        if (intent?.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) playbackRequest = intent
         if (intent?.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT)?.let { (application as PulseApplication).sharedLink.value = it }
     }
 

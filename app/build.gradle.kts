@@ -17,8 +17,8 @@ android {
         applicationId = "be.raph.impulsion"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.3.3"
+        versionCode = 9
+        versionName = "1.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Contact sent in the User-Agent of MusicBrainz requests, as its rules require (project page, never a personal address).
         val metadataContact = (project.findProperty("pulse.metadataContact") as String?) ?: "https://github.com/raphaelmounirpro-creator/Impulsion-music"
@@ -122,46 +122,25 @@ val patchedFFmpeg by tasks.registering(Zip::class) {
     isReproducibleFileOrder = true
 }
 
-// AndroidX Media #3214. Android 11 sometimes delivers a legacy button with an
-// empty controller package. Consume that invalid event before dispatch. Never
-// invent a caller, grant trust, or mask any other IllegalArgumentException.
+// AndroidX Media #3214. Normalize blank framework package names before Media3
+// validates them. Keep the framework PID/UID and Media3's untrusted legacy marker.
 abstract class LegacyButtonGuard : AsmClassVisitorFactory<InstrumentationParameters.None> {
     override fun isInstrumentable(classData: ClassData) =
-        classData.className == "androidx.media3.session.MediaSessionLegacyStub"
+        classData.className == "androidx.media3.session.legacy.MediaSessionCompat\$MediaSessionImplApi28"
 
     override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor): ClassVisitor =
         object : ClassVisitor(Opcodes.ASM9, nextClassVisitor) {
             override fun visitMethod(access: Int, name: String, desc: String, signature: String?, exceptions: Array<out String>?): MethodVisitor {
                 val original = super.visitMethod(access, name, desc, signature, exceptions)
-                if (name != "onMediaButtonEvent" || desc != "(Landroid/content/Intent;)Z") return original
+                if (name != "getCurrentControllerInfo") return original
                 return object : MethodVisitor(Opcodes.ASM9, original) {
                     override fun visitMethodInsn(op: Int, owner: String, method: String, descriptor: String, itf: Boolean) {
-                        if (method != "getCurrentControllerInfo" || !owner.endsWith("/legacy/MediaSessionCompat")) {
-                            super.visitMethodInsn(op, owner, method, descriptor, itf)
-                            return
-                        }
-                        val begin = Label()
-                        val end = Label()
-                        val handler = Label()
-                        val proceed = Label()
-                        val rethrow = Label()
-                        mv.visitTryCatchBlock(begin, end, handler, "java/lang/IllegalArgumentException")
-                        mv.visitLabel(begin)
                         super.visitMethodInsn(op, owner, method, descriptor, itf)
-                        mv.visitLabel(end)
-                        mv.visitJumpInsn(Opcodes.GOTO, proceed)
-                        mv.visitLabel(handler)
-                        mv.visitInsn(Opcodes.DUP)
-                        mv.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/Throwable", "getMessage", "()Ljava/lang/String;", false)
-                        mv.visitLdcInsn("packageName should be nonempty")
-                        mv.visitMethodInsn(Opcodes.INVOKESTATIC, "java/util/Objects", "equals", "(Ljava/lang/Object;Ljava/lang/Object;)Z", false)
-                        mv.visitJumpInsn(Opcodes.IFEQ, rethrow)
-                        mv.visitInsn(Opcodes.POP)
-                        mv.visitInsn(Opcodes.ICONST_1)
-                        mv.visitInsn(Opcodes.IRETURN)
-                        mv.visitLabel(rethrow)
-                        mv.visitInsn(Opcodes.ATHROW)
-                        mv.visitLabel(proceed)
+                        val info = "Landroid/media/session/MediaSessionManager\$RemoteUserInfo;"
+                        if (owner == "android/media/session/MediaSession" && method == "getCurrentControllerInfo" && descriptor == "()$info") {
+                            mv.visitMethodInsn(Opcodes.INVOKESTATIC, "be/raph/pulse/playback/LegacyControllerKt",
+                                "normalizeController", "($info)$info", false)
+                        }
                     }
                 }
             }
@@ -186,6 +165,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
+    // Already in the runtime inventory via AndroidX. Bridge Room coroutines to Media3 callbacks.
+    implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
     ffmpegWrapper("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")

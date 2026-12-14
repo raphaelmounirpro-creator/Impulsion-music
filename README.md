@@ -4,13 +4,25 @@ Application Android qui réunit **Pulse Music** (lecteur hors ligne) et **AudioF
 
 Gratuite, sans publicité, sans compte et sans collecte de données. La lecture fonctionne entièrement hors ligne.
 
-**Impulsion Music 1.3.3** · [Guide Deezer](docs/PLAYLIST_DEEZER.md) · [Guide Spotify](docs/PLAYLIST_SPOTIFY.md) · [Nouveautés](CHANGELOG.md)
+**Impulsion Music 1.4.0** · [Tutoriel Android illustré (PDF)](docs/Impulsion-Music-Tuto-Android.pdf) · [Guide Deezer](docs/PLAYLIST_DEEZER.md) · [Guide Spotify](docs/PLAYLIST_SPOTIFY.md) · [Nouveautés](CHANGELOG.md)
+
+[Télécharger l’APK pour téléphone Android récent](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.4.0/Impulsion-Music-1.4.0-arm64-v8a.apk) · [Télécharger le tutoriel de 9 pages](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.4.0/Impulsion-Music-Tuto-Android.pdf)
 
 ## En bref
 
 - **Écouter** la musique enregistrée sur le téléphone : albums, artistes, favoris, playlists, recherche, égaliseur, minuterie, statistiques.
 - **Importer** de l’audio à partir d’un lien (YouTube, SoundCloud, Bandcamp…) ou sélectionner les titres d’un artiste, d’un album ou d’une playlist Deezer ou Spotify, en MP3, M4A, Opus ou FLAC.
 - **Modifier** le titre, l’artiste et la pochette d’un fichier, ou le **convertir** dans un autre format, sans réseau.
+
+## Galaxy Watch et Android Auto (1.4.0)
+
+**Galaxy Watch** — Sur le téléphone, lancez le premier morceau d’une playlist de plusieurs titres. Sur la montre connectée, ouvrez le contrôleur multimédia, choisissez le téléphone comme source et sélectionnez Impulsion Music si plusieurs lecteurs apparaissent. Essayez **Suivant**, puis **Précédent** immédiatement, puis pause et reprise. Après quelques secondes, **Précédent** peut d’abord revenir au début du morceau. En fin de file, **Suivant** nécessite la répétition de la liste. [Aide Samsung](https://www.samsung.com/us/support/answer/ANS10002898/).
+
+**Android Auto** — À l’arrêt, ouvrez Impulsion sur le téléphone, accordez l’accès à la musique et actualisez la bibliothèque. Connectez Android Auto et ouvrez Impulsion Music. Les rubriques **Titres**, **Favoris**, **Playlists** et **Albums** utilisent la bibliothèque locale. Choisir un titre charge sa liste dans le lecteur du téléphone. Les fichiers indisponibles et les dossiers exclus restent hors de la sélection.
+
+Si l’icône manque, vérifiez **Personnaliser le lanceur** dans Android Auto. Un APK installé à la main peut être masqué. Pour un essai à l’arrêt, Google décrit l’option **Sources inconnues** des paramètres développeur d’Android Auto dans son [guide de test](https://developer.android.com/training/cars/testing#unknown-sources). Cette option concerne toutes les applications compatibles installées hors boutique. Désactivez-la après l’essai.
+
+Les demandes de lecture par recherche utilisent le catalogue déjà indexé, dans la limite de 500 résultats pour une requête. Impulsion ne demande pas le microphone. La reconnaissance vocale dépend de l’assistant du téléphone.
 
 ## Importer une playlist Deezer ou Spotify
 
@@ -23,27 +35,34 @@ Choisissez **Impulsion Music** si elle apparaît, puis touchez **Analyser**. Sin
 
 Le menu d’un morceau partage uniquement ce titre. Pour la liste entière, cherchez `/playlist/` dans l’adresse complète. Les deux guides expliquent aussi comment utiliser Chrome en version ordinateur.
 
-## Installer
+## Installer la version publiée 1.4.0
 
 Android 8.0 ou plus récent.
 
 1. Depuis votre téléphone, téléchargez l’APK qui correspond à votre appareil :
 
-### [⬇️ Télécharger pour téléphone (arm64-v8a)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.3.3/Impulsion-Music-1.3.3-arm64-v8a.apk)
+### [⬇️ Télécharger pour téléphone (arm64-v8a)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.4.0/Impulsion-Music-1.4.0-arm64-v8a.apk)
 
    Convient à presque tous les téléphones sortis depuis 2017. **En cas de doute, prenez celui-ci.**
 
    Autres versions, seulement si celle du dessus ne s’installe pas :
-   - [⬇️ Ancien téléphone 32 bits (armeabi-v7a)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.3.3/Impulsion-Music-1.3.3-armeabi-v7a.apk)
-   - [⬇️ Émulateur PC, BlueStacks ou Android Studio (x86_64)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.3.3/Impulsion-Music-1.3.3-x86_64.apk)
+   - [⬇️ Ancien téléphone 32 bits (armeabi-v7a)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.4.0/Impulsion-Music-1.4.0-armeabi-v7a.apk)
+   - [⬇️ Émulateur PC, BlueStacks ou Android Studio (x86_64)](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/download/v1.4.0/Impulsion-Music-1.4.0-x86_64.apk)
 
-   Si vous utilisez déjà Impulsion Music, terminez vos imports et installez la 1.3.3 par-dessus la version précédente, sans désinstallation.
+   Si vous utilisez déjà Impulsion Music, terminez vos imports et installez la 1.4.0 par-dessus la version précédente, sans désinstallation.
 
    Toutes les versions : page [Releases](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases).
-2. Ouvrez le fichier téléchargé. Android demande d’autoriser l’installation depuis votre navigateur ou votre gestionnaire de fichiers : acceptez pour cette application uniquement.
-3. Au premier lancement, autorisez l’accès à la musique : Impulsion en a besoin pour lister vos fichiers. Autorisez les notifications pour suivre les téléchargements.
+2. Dans **Mes fichiers → Téléchargements**, ouvrez le fichier APK. Vérifiez qu’il vient bien de la [version 1.4.0 du projet](https://github.com/raphaelmounirpro-creator/Impulsion-music/releases/tag/v1.4.0). Si Android le demande, touchez **Paramètres** et activez **Autoriser cette source** uniquement pour l’application qui ouvre le fichier, par exemple Chrome ou Mes fichiers. Revenez en arrière et touchez **Installer** ou **Mettre à jour**.
+3. **Gardez Google Play Protect activé.** S’il propose une analyse, lancez-la et attendez son résultat. Des informations sur l’APK sont alors envoyées à Google. Si une menace ou un blocage est signalé, annulez et ne forcez pas l’installation. Consultez [l’aide Google](https://support.google.com/googleplay/answer/2812853?hl=fr).
+4. Une fois l’installation terminée ou annulée, recherchez **Installation applis inconnues** dans les paramètres et retirez l’autorisation temporaire à l’application choisie. Sur certains Galaxy, le [Bloqueur automatique de Samsung](https://www.samsung.com/fr/support/mobile-devices/proteger-votre-appareil-mobile-samsung-galaxy-avec-le-bloqueur-automatique-de-samsung/) peut empêcher l’installation hors boutique. Si vous avez modifié ce réglage pour un fichier vérifié, rétablissez-le immédiatement.
 
-L’application n’est pas sur le Play Store : Play Protect peut afficher un avertissement, c’est normal pour une application installée à la main. Identifiant `be.raph.impulsion` : elle s’installe à côté de Pulse Music sans la remplacer.
+### Autorisations d’Impulsion Music
+
+- **Musique et audio** (ou **Stockage** sur les anciennes versions). Dans **Accueil**, touchez **Autoriser la musique** pour lire la bibliothèque du téléphone. Après un refus, ouvrez **Paramètres → Applications → Impulsion Music → Autorisations**, autorisez la musique puis touchez **Actualiser la musique** dans Impulsion.
+- **Notifications**. À partir d’Android 13, cette demande apparaît lors d’un téléchargement. Vous pouvez la refuser sans empêcher la lecture locale.
+- **Écriture et modification**. Sur Android 8 ou 9, l’enregistrement d’un morceau peut demander l’accès en écriture au stockage. Si Android demande de modifier ou de supprimer un fichier, vérifiez le titre et confirmez uniquement l’opération que vous venez de lancer.
+
+Aucun accès au microphone, aux contacts, à la localisation ou à l’ensemble des fichiers n’est nécessaire. Le paquet stable `be.raph.impulsion` est distinct de Pulse Music et de la version de test. Les [pages 1 à 3 du tutoriel](docs/Impulsion-Music-Tuto-Android.pdf) illustrent l’installation.
 
 ## Usage responsable
 
@@ -53,13 +72,13 @@ Impulsion Music est un outil. Vous êtes responsable de ce que vous en faites. N
 
 **Lecteur (Pulse Music)** : bibliothèque MediaStore, albums, artistes, favoris, playlists, humeurs, recherche sans accents, file d’attente, lecteur vinyle, égaliseur (Paramètres → Égaliseur), minuterie, statistiques, import/export M3U8, sauvegarde. Détails : [docs/README-PULSE.md](docs/README-PULSE.md).
 
-Dans le lecteur, balaie le centre du disque vers la gauche pour passer au titre suivant, ou vers la droite pour revenir au titre précédent. Le bord du disque permet de se déplacer dans le titre en cours.
+Dans le lecteur, balayez le centre du disque vers la gauche pour passer au titre suivant, ou vers la droite pour revenir au titre précédent. Le bord du disque permet de se déplacer dans le titre en cours.
 
 **Commandes multimédias externes**
 
-Pour arrêter la lecture et fermer Impulsion, ouvre les applications récentes et balaie la carte Impulsion. Revenir à l’accueil ou verrouiller le téléphone laisse la musique jouer.
+Pour arrêter la lecture et fermer Impulsion, ouvrez les applications récentes et balayez la carte Impulsion. Revenir à l’accueil ou verrouiller le téléphone laisse la musique jouer.
 
-Wear OS, les écouteurs Bluetooth et les commandes système pilotent la même file que le lecteur d’Impulsion. Android Auto peut parcourir la file en cours. Démarrez une sélection sur le téléphone pour remplir cette file.
+Wear OS, les écouteurs Bluetooth et les commandes système pilotent la même file que le lecteur d’Impulsion. Dans Android Auto, ouvrez **Playlists → File d’attente** pour retrouver la sélection en cours.
 
 ExoPlayer détermine les sauts selon la position dans la file, l’ordre aléatoire et le mode de répétition. La commande « précédent » peut redémarrer le titre en cours. La variante « titre précédent » va directement au titre précédent quand il existe. La sélection directe d’un titre depuis la liste Android Auto peut recalculer l’ordre aléatoire à partir de ce titre.
 
@@ -96,7 +115,7 @@ Téléchargez uniquement des contenus que vous avez le droit d’enregistrer.
 .\scripts\build.ps1
 ```
 
-Le script utilise le JDK 17, le SDK Android et Gradle 8.13 déjà présents dans `Desktop\Sport\.tools`. APK produits : `app/build/outputs/apk/debug/app-<architecture>-debug.apk`.
+Le script utilise le JDK 17 et le SDK Android de `JAVA_HOME` et `ANDROID_HOME`, ou ceux de `Desktop\Sport\.tools` si disponibles. Le wrapper fournit Gradle 8.13 si cette installation locale est absente. APK produits : `app/build/outputs/apk/debug/app-<architecture>-debug.apk`.
 
 APK publiés (non débogables, réduits par R8, signés avec la clé des versions précédentes) :
 
@@ -116,6 +135,15 @@ Pour les tests complets, utiliser un émulateur dédié. Après `.\scripts\build
 - **Sauvegarde** — Créez un nouveau document et conservez l’ancienne copie jusqu’à confirmation. Le format v2 accepte la restauration de la v1. Il inclut les corrections de texte et le tri dans l’export de bibliothèque. Les fichiers audio, images, dossiers exclus, accès Android, choix réseau et files en cours restent sur l’appareil. Le document JSON est lisible en clair et peut contenir l’historique d’écoute. Gardez-le en lieu sûr.
 - **Wi-Fi uniquement** — Le réglage des métadonnées couvre MusicBrainz et les pochettes, y compris les recherches manuelles et les redirections. Il accepte un Wi-Fi facturé au volume. Les imports AudioForge et mises à jour du moteur lancés séparément peuvent consommer des données mobiles.
 - **Interruption** — Dans Importer, demandez la reprise des tâches interrompues. Un titre peut être téléchargé de nouveau depuis le début. Une annulation volontaire le retire de la reprise.
+
+## Vérifications du 14/12/2026 (version 1.4.0)
+
+- 107 tests unitaires réussis dans chaque variante. Sur l’émulateur Android 16 x86_64 avec pages de 16 Kio, les 55 tests Android ont réussi, y compris les commandes externes (`ExternalPlaybackTest`) et les gestes sur le disque (`TrackSwipeTest`).
+- Lint debug et release donnent chacun 0 erreur et 3 avertissements (version Gradle, service exporté et règles de sauvegarde). Les trois APK de distribution ont le même certificat que la 1.3.3. Sur l’émulateur, la mise à jour par-dessus la 1.3.3 conserve l’autorisation audio, le favori et les trois titres de la file. Le deuxième titre reste en pause à la position enregistrée.
+- `RemotePlaybackTest` ouvre la bibliothèque avec le navigateur multimédia Android, vérifie les quatre rubriques, un favori et un dossier exclu, puis lit une playlist de deux WAV dans son ordre enregistré. Écran éteint, les commandes de transport et les touches système passent au morceau suivant et au précédent. Pause et reprise sont également vérifiées.
+- L’action Android `MEDIA_PLAY_FROM_SEARCH` a été envoyée à l’application sur l’émulateur. Deux résultats alimentent la file, une recherche précise démarre le fichier demandé et une requête sans résultat laisse la lecture en cours intacte.
+- Le test de l’émetteur sans nom vérifie que le PID et l’UID Android sont conservés avec le marqueur de contrôleur anonyme de Media3. Le correctif de compilation `LegacyButtonGuard` dépend de [Media3 1.11.1](https://github.com/androidx/media/issues/3214). Le réévaluer lors du prochain changement de version.
+- Restent à valider sur matériel réel la Galaxy Watch, la projection Android Auto, les boutons du volant et la reconnaissance vocale. Ces essais couvrent une session active, pas le redémarrage par Bluetooth après arrêt complet.
 
 ## Vérifications du 12/12/2026 (version 1.2.0)
 

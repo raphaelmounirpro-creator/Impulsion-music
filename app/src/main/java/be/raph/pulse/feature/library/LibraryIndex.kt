@@ -4,6 +4,8 @@ import be.raph.pulse.core.model.TrackSort
 import be.raph.pulse.data.database.Track
 import be.raph.pulse.data.database.isExcludedBy
 import be.raph.pulse.data.repository.DuplicateTracks
+import be.raph.pulse.data.repository.MusicRepository
+import kotlinx.coroutines.flow.first
 import java.text.Collator
 import java.util.Locale
 
@@ -26,6 +28,12 @@ data class LibraryIndex(
 ) {
     fun album(key: String?) = albums.firstOrNull { it.key == key }
     fun artist(name: String?) = artists.firstOrNull { it.name == name }
+
+    suspend fun search(repository: MusicRepository, query: String): List<Track> {
+        if (query.isBlank()) return available
+        val ids = repository.search(query).first().mapTo(hashSetOf()) { it.trackId }
+        return available.filter { it.trackId in ids }
+    }
 
     companion object {
         const val VARIOUS_ARTISTS = "Artistes variés"

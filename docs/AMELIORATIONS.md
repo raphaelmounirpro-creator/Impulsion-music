@@ -101,7 +101,7 @@ Constats tirés de la lecture du code source, **non mesurés ni vérifiés sur a
 
 ### Nouvelles fonctions locales
 
-- **Android Auto, montres et Assistant** : passer à `MediaLibraryService` pour parcourir albums, playlists et favoris, et implémenter `onAddMediaItems` pour que les commandes externes (reprise Bluetooth, « joue… ») reçoivent des éléments lisibles.
+- **Android Auto, montres et Assistant** — La version 1.4.0 utilise `MediaLibraryService` pour les titres, albums, playlists et favoris. Les sélections externes sont résolues dans la bibliothèque du téléphone. Restent à vérifier la projection en voiture, les commandes d’une Galaxy Watch et la reconnaissance vocale réelle. La reprise Bluetooth après arrêt complet du service reste à traiter.
 - **Statistiques par période** (semaine, mois, année, tout) : l’écran liste aujourd’hui tous les titres écoutés avant les artistes ([StatisticsScreen.kt](../app/src/main/java/be/raph/pulse/feature/statistics/StatisticsScreen.kt)), rendus difficiles d’accès sur un long historique. Limiter chaque section (par exemple 20 éléments, « Voir tout ») et regrouper par artiste d’album lorsqu’il est connu.
 - **Paroles locales `.lrc`** (fichier voisin ou tag intégré), synchronisées avec la position.
 - **Widget d’écran d’accueil** ou tuile de réglages rapides.

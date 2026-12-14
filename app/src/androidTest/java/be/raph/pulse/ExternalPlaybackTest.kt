@@ -115,10 +115,15 @@ class ExternalPlaybackTest {
                         }
                         library.subscribe(library.root, page, object : MediaBrowserCompat.SubscriptionCallback() {
                             override fun onChildrenLoaded(parentId: String?, children: List<MediaBrowserCompat.MediaItem>?, options: Bundle?) {
-                                val queueId = children?.singleOrNull { it.isBrowsable }?.mediaId ?: return
-                                library.subscribe(queueId, page, object : MediaBrowserCompat.SubscriptionCallback() {
+                                val playlists = children?.singleOrNull { it.mediaId == "playlists" && it.isBrowsable } ?: return
+                                library.subscribe(playlists.mediaId!!, page, object : MediaBrowserCompat.SubscriptionCallback() {
                                     override fun onChildrenLoaded(parentId: String?, children: List<MediaBrowserCompat.MediaItem>?, options: Bundle?) {
-                                        browsedTitles = children.orEmpty().map { it.description.title?.toString() }
+                                        val queueId = children?.singleOrNull { it.mediaId == "queue" && it.isBrowsable }?.mediaId ?: return
+                                        library.subscribe(queueId, page, object : MediaBrowserCompat.SubscriptionCallback() {
+                                            override fun onChildrenLoaded(parentId: String?, children: List<MediaBrowserCompat.MediaItem>?, options: Bundle?) {
+                                                browsedTitles = children.orEmpty().map { it.description.title?.toString() }
+                                            }
+                                        })
                                     }
                                 })
                             }

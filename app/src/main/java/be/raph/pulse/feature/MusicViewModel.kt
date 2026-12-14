@@ -82,6 +82,26 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
     val player = PlayerController(application, viewModelScope, repository, app.diagnostics)
     val sleepTimer = app.sleepTimer
 
+    fun playFromSearch(query: String) = viewModelScope.launch {
+        try {
+            val matches = withContext(Dispatchers.Default) {
+                val index = LibraryIndex.build(repository.tracks.first(), app.settings.excludedFolders.first())
+                index.search(repository, query)
+            }
+            when {
+                matches.isEmpty() -> notice.value = "Aucun morceau disponible pour cette recherche."
+                withTimeoutOrNull(10_000) { player.state.first { it.connected } } == null ->
+                    error.value = "Le lecteur ne répond pas. Réessayez."
+                else -> player.play(matches, matches.first().trackId)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            app.diagnostics.record("Recherche de musique", failure)
+            error.value = "La recherche locale a échoué."
+        }
+    }
+
     private val refreshMutex = Mutex()
     private val pendingDeletion = MutableStateFlow(savedState.get<Array<String>>(PENDING_DELETION))
     private val _deleteRequest = MutableStateFlow<LocalDeleteResult?>(null)

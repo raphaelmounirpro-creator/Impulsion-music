@@ -15,7 +15,8 @@ import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionError
-import be.raph.pulse.data.diagnostics.DiagnosticLog
+import be.raph.pulse.PulseApplication
+import kotlinx.coroutines.CoroutineScope
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures.immediateFailedFuture
 import com.google.common.util.concurrent.Futures.immediateFuture
@@ -24,15 +25,16 @@ import com.google.common.util.concurrent.ListenableFuture
 /** Projects the active playlist for car browsers. ExoPlayer still owns all queue state. */
 @androidx.annotation.OptIn(UnstableApi::class)
 internal class PlaybackLibraryCallback(
-    diagnostics: DiagnosticLog,
-    appUid: Int,
-) : PlaybackSessionCallback(diagnostics, appUid), MediaLibrarySession.Callback {
-    private val root = folder(ROOT_ID, "Impulsion Music")
-    private val queueFolder = folder(QUEUE_ID, "File d’attente")
-
+    app: PulseApplication,
+    scope: CoroutineScope,
+) : MusicLibraryCallback(app, scope) {
     override fun connectionResult(session: MediaSession, controller: ControllerInfo): AcceptedResultBuilder =
         super.connectionResult(session, controller)
-            .setAvailableSessionCommands(if (canBrowse(controller)) browseCommands else SessionCommands.EMPTY)
+            .setAvailableSessionCommands(when {
+                canSelectQueueItem(session, controller) -> browseCommands
+                canBrowse(session, controller) -> queueCommands
+                else -> SessionCommands.EMPTY
+            })
 
     override fun playerCommands(session: MediaSession, controller: ControllerInfo): Player.Commands {
         val commands = super.playerCommands(session, controller)
@@ -45,7 +47,7 @@ internal class PlaybackLibraryCallback(
         browser: ControllerInfo,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<MediaItem>> = immediateFuture(
-        if (canBrowse(browser)) LibraryResult.ofItem(root, params)
+        if (canBrowse(session, browser)) LibraryResult.ofItem(root, params)
         else LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED),
     )
 
@@ -57,10 +59,12 @@ internal class PlaybackLibraryCallback(
         pageSize: Int,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-        if (!canBrowse(browser)) return immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+        if (!canBrowse(session, browser)) return immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
         val player = session.player
+        if (parentId != QUEUE_ID && canSelectQueueItem(session, browser))
+            return super.onGetChildren(session, browser, parentId, page, pageSize, params)
         val children = when (parentId) {
-            ROOT_ID -> if (page == 0) listOf(queueFolder) else emptyList()
+            root.mediaId -> if (page == 0) listOf(queueFolder) else emptyList()
             QUEUE_ID -> {
                 val count = player.mediaItemCount.toLong()
                 val start = page.toLong() * pageSize
@@ -80,10 +84,12 @@ internal class PlaybackLibraryCallback(
         browser: ControllerInfo,
         mediaId: String,
     ): ListenableFuture<LibraryResult<MediaItem>> {
-        if (!canBrowse(browser)) return immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
+        if (!canBrowse(session, browser)) return immediateFuture(LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED))
         val player = session.player
+        if (mediaId != QUEUE_ID && !mediaId.startsWith("$QUEUE_ID/") && canSelectQueueItem(session, browser))
+            return super.onGetItem(session, browser, mediaId)
         val item = when (mediaId) {
-            ROOT_ID -> root
+            root.mediaId -> root
             QUEUE_ID -> queueFolder
             else -> queueIndex(player, mediaId)?.let { index ->
                 browseItem(player.getMediaItemAt(index), index, canSelectQueueItem(session, browser))
@@ -102,10 +108,15 @@ internal class PlaybackLibraryCallback(
         startPositionMs: Long,
     ): ListenableFuture<MediaItemsWithStartPosition> {
         if (controller.uid == appUid && mediaItems.all { it.localConfiguration != null }) {
-            return super<PlaybackSessionCallback>.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+            return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
         }
         if (!canSelectQueueItem(mediaSession, controller)) {
             return immediateFailedFuture(SecurityException("Queue selection denied"))
+        }
+        if (mediaItems.singleOrNull()?.mediaId?.startsWith("$QUEUE_ID/") != true) {
+            if (controller.uid != appUid && mediaItems.size != 1)
+                return immediateFailedFuture(IllegalArgumentException("Expected a single selection"))
+            return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
         }
         val player = mediaSession.player
         val index = mediaItems.singleOrNull()?.let { queueIndex(player, it.mediaId) }
@@ -115,10 +126,12 @@ internal class PlaybackLibraryCallback(
         return immediateFuture(MediaItemsWithStartPosition(queue, index, C.TIME_UNSET))
     }
 
-    private fun canBrowse(controller: ControllerInfo) = controller.uid == appUid || controller.isTrusted
+    private fun canBrowse(session: MediaSession, controller: ControllerInfo) =
+        controller.packageName != ControllerInfo.LEGACY_CONTROLLER_PACKAGE_NAME &&
+            (controller.isTrusted || canSelectQueueItem(session, controller))
 
     private fun canSelectInCar(session: MediaSession, controller: ControllerInfo) =
-        controller.isTrusted && session.isAutoCompanionController(controller)
+        session.isAutoCompanionController(controller) && (controller.isTrusted || controller.isPackageNameVerified)
 
     private fun canSelectQueueItem(session: MediaSession, controller: ControllerInfo) =
         controller.uid == appUid || canSelectInCar(session, controller)
@@ -141,20 +154,18 @@ internal class PlaybackLibraryCallback(
 
     private fun itemId(item: MediaItem, index: Int) = "$QUEUE_ID/$index/${item.mediaId}"
 
-    private fun folder(id: String, title: String): MediaItem = MediaItem.Builder()
-        .setMediaId(id)
-        .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setIsBrowsable(true).setIsPlayable(false).build())
-        .build()
-
     companion object {
-        private const val ROOT_ID = "impulsion"
         const val QUEUE_ID = "queue"
-        private val browseCommands = SessionCommands.Builder()
+        private val queueCommands = SessionCommands.Builder()
             .add(SessionCommand.COMMAND_CODE_LIBRARY_GET_LIBRARY_ROOT)
             .add(SessionCommand.COMMAND_CODE_LIBRARY_GET_CHILDREN)
             .add(SessionCommand.COMMAND_CODE_LIBRARY_GET_ITEM)
             .add(SessionCommand.COMMAND_CODE_LIBRARY_SUBSCRIBE)
             .add(SessionCommand.COMMAND_CODE_LIBRARY_UNSUBSCRIBE)
+            .build()
+        private val browseCommands = queueCommands.buildUpon()
+            .add(SessionCommand.COMMAND_CODE_LIBRARY_SEARCH)
+            .add(SessionCommand.COMMAND_CODE_LIBRARY_GET_SEARCH_RESULT)
             .build()
     }
 }

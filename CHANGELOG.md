@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 1.4.0 — 14 décembre 2026
+
+- Dans le lecteur, balayez le centre du disque vers la gauche ou la droite pour changer de titre. Retirer Impulsion des applications récentes arrête la musique.
+- Le [tutoriel Android illustré](docs/Impulsion-Music-Tuto-Android.pdf) explique l’installation, les autorisations, Google Play Protect, les gestes, la Galaxy Watch et Android Auto. Le QR code ouvre l’APK ARM64 stable.
+
+- Les contrôleurs multimédias Android peuvent changer de morceau, mettre en pause et reprendre la file active, y compris si Android omet le nom de l’émetteur. Ce cas ne donne aucun droit de parcourir la bibliothèque.
+- Android Auto peut demander les titres, favoris, playlists et albums locaux. La sélection conserve l’ordre de la liste et les identifiants de lecture du téléphone. Aucun compte, permission supplémentaire ou service réseau nécessaire.
+
 ## 1.3.3 — 12 décembre 2026
 
 - Dans **Importer → Partager une playlist Spotify ou Deezer**, retrouvez les étapes propres à Deezer, le partage direct, le copier-coller et la méthode avec Chrome.
