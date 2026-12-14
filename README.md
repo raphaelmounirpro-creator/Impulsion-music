@@ -53,6 +53,14 @@ Impulsion Music est un outil. Vous êtes responsable de ce que vous en faites. N
 
 **Lecteur (Pulse Music)** : bibliothèque MediaStore, albums, artistes, favoris, playlists, humeurs, recherche sans accents, file d’attente, lecteur vinyle, égaliseur (Paramètres → Égaliseur), minuterie, statistiques, import/export M3U8, sauvegarde. Détails : [docs/README-PULSE.md](docs/README-PULSE.md).
 
+**Commandes multimédias externes**
+
+Wear OS, les écouteurs Bluetooth et les commandes système pilotent la même file que le lecteur d’Impulsion. Android Auto peut parcourir la file en cours. Démarrez une sélection sur le téléphone pour remplir cette file.
+
+ExoPlayer détermine les sauts selon la position dans la file, l’ordre aléatoire et le mode de répétition. La commande « précédent » peut redémarrer le titre en cours. La variante « titre précédent » va directement au titre précédent quand il existe. La sélection directe d’un titre depuis la liste Android Auto peut recalculer l’ordre aléatoire à partir de ce titre.
+
+Pour vérifier une télécommande, lancez une file de trois titres et essayez lecture/pause, suivant et précédent, puis recommencez au premier et au dernier titre, avec et sans répétition de la file. Dans **Paramètres → Diagnostic → Exporter le journal**, le journal local indique le type de contrôleur, les commandes disponibles et les sauts traités, sans titre de morceau, nom d’appareil ni URI.
+
 **Métadonnées musicales** :
 - **Paramètres → Métadonnées musicales** : recherche automatique après une actualisation, pochettes automatiques, Wi-Fi uniquement, « Compléter les infos manquantes », « Analyser toute la bibliothèque », propositions à accepter ou refuser, taille et vidage du cache des pochettes.
 - Dans le menu **⋮** d’un titre : **Modifier les informations affichées** (titre, artiste, album, artiste de l’album, genre, année, ou retour aux valeurs du fichier) et **Changer la pochette** (image du téléphone ou recherche en ligne). Ces corrections restent dans Impulsion, sans toucher au fichier, et survivent aux actualisations.

@@ -5,13 +5,14 @@ import android.content.Intent
 import android.content.Context
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import android.os.Build
 import android.os.SystemClock
 import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import be.raph.pulse.MainActivity
 import be.raph.pulse.PulseApplication
 import be.raph.pulse.core.model.ListeningCounter
@@ -22,9 +23,9 @@ import org.json.JSONArray
 import java.util.UUID
 
 @androidx.annotation.OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
     private lateinit var player: ExoPlayer
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val app get() = application as PulseApplication
     private val dao get() = app.database.musicDao()
@@ -38,6 +39,7 @@ class PlaybackService : MediaSessionService() {
     private var queueSave: Job? = null
     private var sleepJob: Job? = null
     private var lastSavedPosition: Pair<Int, Long>? = null
+    private var notificationNavigation = false to false
 
     override fun onCreate() {
         super.onCreate()
@@ -62,8 +64,11 @@ class PlaybackService : MediaSessionService() {
             setWakeMode(C.WAKE_MODE_LOCAL)
         }
         val activity = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        session = MediaSession.Builder(this, player).setSessionActivity(activity).build()
+        session = MediaLibrarySession.Builder(this, player, PlaybackLibraryCallback(app.diagnostics, applicationInfo.uid))
+            .setSessionActivity(activity)
+            .build()
         player.addListener(listener)
+        PlaybackCommands.logAvailability(app.diagnostics, player, player.availableCommands)
         scope.launch { app.settings.equalizer.collect { app.audioEffects.apply(it) } }
         scope.launch { app.sleepTimer.state.collect(::applySleepTimer) }
         scope.launch {
@@ -109,7 +114,24 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) scheduleQueueSave()
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+                session?.notifyChildrenChanged(PlaybackLibraryCallback.QUEUE_ID, timeline.windowCount, null)
+                scheduleQueueSave()
+            }
+        }
+
+        override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
+            PlaybackCommands.logAvailability(app.diagnostics, player, availableCommands)
+            if (Build.VERSION.SDK_INT >= 33) return
+            val navigation = availableCommands.containsAny(
+                Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+            ) to availableCommands.containsAny(
+                Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+            )
+            if (navigation == notificationNavigation) return
+            notificationNavigation = navigation
+            // Media3's legacy notification does not refresh on command-only events.
+            scope.launch(Dispatchers.Main) { triggerNotificationUpdate() }
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { scheduleQueueSave() }
@@ -202,8 +224,11 @@ class PlaybackService : MediaSessionService() {
         return PlaybackSnapshot(queueJson = ids.toString(), index = player.currentMediaItemIndex.coerceAtLeast(0), positionMs = player.currentPosition.coerceAtLeast(0), repeatMode = player.repeatMode, shuffle = player.shuffleModeEnabled)
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
-        session.takeIf { controllerInfo.packageName == packageName || controllerInfo.isTrusted }
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? {
+        val activeSession = session
+        PlaybackCommands.logConnectionRequest(app.diagnostics, controllerInfo, activeSession != null)
+        return activeSession
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         if (!player.playWhenReady || player.mediaItemCount == 0 || player.playbackState == Player.STATE_ENDED) stopSelf()

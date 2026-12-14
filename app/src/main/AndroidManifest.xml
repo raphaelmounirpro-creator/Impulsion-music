@@ -14,6 +14,7 @@
     <application android:name=".PulseApplication" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="Impulsion Music" android:extractNativeLibs="true" android:icon="@drawable/ic_pulse" android:supportsRtl="true"
         android:theme="@style/Theme.Pulse">
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -27,7 +28,11 @@
             </intent-filter>
         </activity>
         <service android:name=".playback.PlaybackService" android:foregroundServiceType="mediaPlayback" android:exported="true">
-            <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
         </service>
         <service android:name=".data.download.DownloadService" android:foregroundServiceType="dataSync" android:exported="false" />
     </application>
