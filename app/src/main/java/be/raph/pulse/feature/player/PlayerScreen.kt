@@ -46,7 +46,10 @@ fun PlayerScreen(model: MusicViewModel, state: PlayerState, allowed: Boolean) {
     var preview by remember(state.trackId, state.durationMs) { mutableStateOf<Float?>(null) }
     val player = model.player
     val record: @Composable (Modifier) -> Unit = { modifier ->
-        PlayerRecord(track, state, player, allowed, { preview }, { preview = it }, modifier)
+        PlayerRecord(
+            track, state, player, allowed, { preview }, { preview = it },
+            modifier.trackSwipe(allowed && state.connected, player::previousTrack, player::next),
+        )
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp || maxWidth > maxHeight * 1.2f

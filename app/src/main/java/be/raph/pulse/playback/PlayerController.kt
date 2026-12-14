@@ -152,6 +152,7 @@ class PlayerController(
 
     /** Restarts the current title after a few seconds of playback, otherwise goes to the previous one. */
     fun previous() { controller?.seekToPrevious() }
+    fun previousTrack() { controller?.seekToPreviousMediaItem() }
     fun next() { controller?.seekToNextMediaItem() }
     fun seek(position: Long) { controller?.seekTo(position) }
     fun shuffle() { controller?.apply { shuffleModeEnabled = !shuffleModeEnabled } }

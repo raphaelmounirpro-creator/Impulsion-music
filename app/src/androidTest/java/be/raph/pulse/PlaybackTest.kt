@@ -1,6 +1,8 @@
 package be.raph.pulse
 
 import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.ContentValues
 import android.os.Build
@@ -8,6 +10,7 @@ import android.provider.MediaStore
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import be.raph.pulse.data.source.LocalMusicSource
@@ -15,8 +18,10 @@ import be.raph.pulse.playback.PlaybackService
 import be.raph.pulse.playback.SleepTimerState
 import be.raph.pulse.core.model.EqualizerSettings
 import be.raph.pulse.playback.mediaItem
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,8 +49,11 @@ class PlaybackTest {
         }
         val uri = context.contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)!!
         var controller: MediaController? = null
-        val originalEqualizer = (context.applicationContext as PulseApplication).settings.exportEqualizer()
+        val app = context.applicationContext as PulseApplication
+        val originalEqualizer = app.settings.exportEqualizer()
+        val originalRestoreQueue = app.settings.restoreQueue.first()
         try {
+            app.settings.setRestoreQueue(true)
             val rate = 8000
             val samples = rate * 90
             val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
@@ -62,7 +70,6 @@ class PlaybackTest {
             context.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
             val sourceTracks = LocalMusicSource(context).scan()
             assertTrue(sourceTracks.any { it.contentUri == uri.toString() })
-            val app = context.applicationContext as PulseApplication
             app.repository.refresh()
             val track = app.repository.tracks.first().first { it.contentUri == uri.toString() }
             val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
@@ -130,9 +137,53 @@ class PlaybackTest {
             val stat = app.repository.statistics.first().first { it.trackId == track.trackId }
             assertTrue(stat.listenedMs > 0)
             assertEquals(0L, stat.plays)
+
+            val notifications = context.getSystemService(NotificationManager::class.java)
+            fun hasMediaNotification() = notifications.activeNotifications.any {
+                it.notification.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)
+            }
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                instrumentation.runOnMainSync {
+                    player.seekTo(5_000)
+                    player.play()
+                }
+                awaitCondition { player.isPlaying && player.currentPosition >= 5_500 && hasMediaNotification() }
+                // Removing the task must disconnect the still-bound controller and stop playback.
+                scenario.onActivity { it.finishAndRemoveTask() }
+                awaitCondition { !player.isConnected && !hasMediaNotification() }
+            }
+            withTimeout(5_000) {
+                while (true) {
+                    val savedAfterRemoval = app.database.musicDao().playback()
+                    if (savedAfterRemoval != null && savedAfterRemoval.positionMs > 5_000) {
+                        assertTrue(savedAfterRemoval.queueJson.contains(track.trackId))
+                        break
+                    }
+                    delay(50)
+                }
+            }
+            val reopened = MediaController.Builder(context, token).buildAsync().get(15, TimeUnit.SECONDS)
+            try {
+                awaitCondition {
+                    reopened.currentMediaItem?.mediaId == track.trackId &&
+                        reopened.currentPosition > 5_000 && !reopened.playWhenReady
+                }
+            } finally {
+                instrumentation.runOnMainSync {
+                    reopened.clearMediaItems()
+                    reopened.release()
+                }
+            }
         } finally {
-            (context.applicationContext as PulseApplication).settings.importEqualizer(originalEqualizer)
-            controller?.let { player -> instrumentation.runOnMainSync { player.stop(); player.clearMediaItems(); player.release() } }
+            app.settings.importEqualizer(originalEqualizer)
+            app.settings.setRestoreQueue(originalRestoreQueue)
+            controller?.let { player -> instrumentation.runOnMainSync {
+                if (player.isConnected) {
+                    player.stop()
+                    player.clearMediaItems()
+                }
+                player.release()
+            } }
             context.contentResolver.delete(uri, null, null)
         }
     }

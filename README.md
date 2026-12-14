@@ -53,7 +53,11 @@ Impulsion Music est un outil. Vous êtes responsable de ce que vous en faites. N
 
 **Lecteur (Pulse Music)** : bibliothèque MediaStore, albums, artistes, favoris, playlists, humeurs, recherche sans accents, file d’attente, lecteur vinyle, égaliseur (Paramètres → Égaliseur), minuterie, statistiques, import/export M3U8, sauvegarde. Détails : [docs/README-PULSE.md](docs/README-PULSE.md).
 
+Dans le lecteur, balaie le centre du disque vers la gauche pour passer au titre suivant, ou vers la droite pour revenir au titre précédent. Le bord du disque permet de se déplacer dans le titre en cours.
+
 **Commandes multimédias externes**
+
+Pour arrêter la lecture et fermer Impulsion, ouvre les applications récentes et balaie la carte Impulsion. Revenir à l’accueil ou verrouiller le téléphone laisse la musique jouer.
 
 Wear OS, les écouteurs Bluetooth et les commandes système pilotent la même file que le lecteur d’Impulsion. Android Auto peut parcourir la file en cours. Démarrez une sélection sur le téléphone pour remplir cette file.
 

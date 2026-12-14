@@ -63,10 +63,7 @@ class PlaybackService : MediaLibraryService() {
             setHandleAudioBecomingNoisy(true)
             setWakeMode(C.WAKE_MODE_LOCAL)
         }
-        val activity = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        session = MediaLibrarySession.Builder(this, player, PlaybackLibraryCallback(app.diagnostics, applicationInfo.uid))
-            .setSessionActivity(activity)
-            .build()
+        session = createSession()
         player.addListener(listener)
         PlaybackCommands.logAvailability(app.diagnostics, player, player.availableCommands)
         scope.launch { app.settings.equalizer.collect { app.audioEffects.apply(it) } }
@@ -225,13 +222,32 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? {
-        val activeSession = session
-        PlaybackCommands.logConnectionRequest(app.diagnostics, controllerInfo, activeSession != null)
-        return activeSession
+        // A platform browser may keep the service bound after the task has been removed.
+        // Reopening Impulsion can reconnect to the paused player even in that case.
+        if (session == null && controllerInfo.uid == applicationInfo.uid) session = createSession()
+        PlaybackCommands.logConnectionRequest(app.diagnostics, controllerInfo, session != null)
+        return session
+    }
+
+    private fun createSession(): MediaLibrarySession {
+        val activity = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return MediaLibrarySession.Builder(this, player, PlaybackLibraryCallback(app.diagnostics, applicationInfo.uid))
+            .setSessionActivity(activity)
+            .build()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (!player.playWhenReady || player.mediaItemCount == 0 || player.playbackState == Player.STATE_ENDED) stopSelf()
+        player.pause()
+        // Disconnect external controllers so their bindings cannot keep playback alive.
+        releaseSession()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun releaseSession() {
+        val activeSession = session
+        session = null
+        activeSession?.release()
     }
 
     override fun onDestroy() {
@@ -245,7 +261,7 @@ class PlaybackService : MediaLibraryService() {
         }
         app.sleepTimer.cancel()
         scope.cancel()
-        session?.release()
+        releaseSession()
         app.audioEffects.release()
         player.release()
         super.onDestroy()
