@@ -175,7 +175,7 @@ dependencies {
     implementation("io.github.junkfood02.youtubedl-android:common:0.18.1")
     constraints {
         // room-testing 2.8 reads schemas with kotlinx-serialization 1.8; tests run against the app's versions.
-        implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1")
+        implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0")
     }
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20260814")
