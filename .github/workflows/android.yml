@@ -33,7 +33,7 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
       - name: Préparer Gradle et vérifier le wrapper
-        uses: gradle/actions/setup-gradle@7ca78c16c887dc6c5f36fd6d0cb0f5c23d940e69 # v6
+        uses: gradle/actions/setup-gradle@1c69ac87f9c5ce976ebcc5b7c5d8e7e85dba8d46 # v6
       - name: Tester et compiler
         run: bash ./gradlew --no-daemon --console=plain testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
       - name: Résumer les tests JVM
